@@ -225,13 +225,14 @@ set_target_properties(TouchControllerBridge PROPERTIES
 # top.fifthlight.touchcontroller.common.platform.ios.Transport, loaded by the
 # game's Knot classloader (via LWJGL's Library.<clinit>). It MUST be a dylib:
 # the launcher loads the main executable first (UIKit static init), so a Knot
-# System.load of the executable fails with "already loaded in another classloader"
-# and the game can never resolve JNI symbols that live in the
+# System.load of the executable fails with "already loaded in another
+# classloader" and the game can never resolve JNI symbols that live in the
 # executable (as seen with Transport.new -> UnsatisfiedLinkError).
 add_library(TouchControllerGameBridge SHARED
   touchcontroller_game_bridge.c
 )
 target_link_libraries(TouchControllerGameBridge
+  "${GLOBAL_LDFLAGS}"
   "-Wl,-undefined,dynamic_lookup"
 )
 set_target_properties(TouchControllerGameBridge PROPERTIES
@@ -265,7 +266,7 @@ add_executable(Witch
   ctxbridges/mesa_egl_bridge.m
   ctxbridges/tglmt_bridge.m
 
- debug/DebugServer.m
+  debug/DebugServer.m
  
   customcontrols/ControlButton.m
   customcontrols/ControlDrawer.m
