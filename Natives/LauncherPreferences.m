@@ -35,7 +35,6 @@ static BOOL WitchShouldEncryptPref(NSString *key) {
     if ([key isEqualToString:@"witch.proxy_hmac_secret"]) return YES;
     if ([key isEqualToString:@"witch.proxy_base_url"]) return YES;
     if ([key isEqualToString:@"witch.curseforge_own_key"]) return YES;
-    if ([key isEqualToString:@"witch.ai_own_key"]) return YES;
     if ([key isEqualToString:@"curseforge.api_key"]) return YES;
     return NO;
 }
