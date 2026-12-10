@@ -4,8 +4,6 @@
 #import "CustomButton.h"
 #import "utils.h"
 #import "ios_uikit_bridge.h"
-#import "WitchAIChatViewController.h"
-#import "WitchLogReporter.h"
 #import "WitchLogIndex.h"
 #import <limits.h>
 #import "AppSheet.h"
@@ -54,12 +52,9 @@ static const NSUInteger kMaxSearchHits = 2000;
 @property (nonatomic, strong) UIButton *closeButton;
 
 @property (nonatomic, strong) UIStackView *actionGrid;
-@property (nonatomic, strong) UIStackView *buttonRowAI;
 @property (nonatomic, strong) UIStackView *buttonRowFile;
 @property (nonatomic, strong) CustomButton *shareButton;
 @property (nonatomic, strong) CustomButton *toggleButton;
-@property (nonatomic, strong) CustomButton *aiChatButton;
-@property (nonatomic, strong) CustomButton *sendButton;
 
 @property (nonatomic, strong) UISearchBar *logSearchBar;
 @property (nonatomic, strong) UILabel *matchLabel;
@@ -346,39 +341,28 @@ static const NSUInteger kMaxSearchHits = 2000;
     _versionLabel.text = [NSString stringWithFormat:@"Witch v%@", ver];
     [_summaryStack addArrangedSubview:_versionLabel];
 
-    // 2x2 action grid: every crash action stays visible on narrow phones
+    // Action row: share and toggle stay visible on narrow phones
     // without a horizontally scrolling strip that hid the toggles.
-    _aiChatButton = [[CustomButton alloc] initWithStyle:CustomButtonStylePrimary title:localize(@"crash.screen.ai_chat", nil)];
-    [_aiChatButton addTarget:self action:@selector(actionAIChat) forControlEvents:UIControlEventTouchUpInside];
-
-    _sendButton = [[CustomButton alloc] initWithStyle:CustomButtonStyleSecondary title:localize(@"crash.screen.send", nil)];
-    [_sendButton addTarget:self action:@selector(actionSendToDiscord) forControlEvents:UIControlEventTouchUpInside];
-
     _shareButton = [[CustomButton alloc] initWithStyle:CustomButtonStyleSecondary title:localize(@"crash.screen.share", nil)];
     [_shareButton addTarget:self action:@selector(actionShare) forControlEvents:UIControlEventTouchUpInside];
 
     _toggleButton = [[CustomButton alloc] initWithStyle:CustomButtonStyleSecondary title:localize(@"crash.screen.toggle_full", nil)];
     [_toggleButton addTarget:self action:@selector(actionToggleLog) forControlEvents:UIControlEventTouchUpInside];
 
-    _buttonRowAI = [[UIStackView alloc] initWithArrangedSubviews:@[_aiChatButton, _sendButton]];
-    _buttonRowAI.axis = UILayoutConstraintAxisHorizontal;
-    _buttonRowAI.spacing = 8;
-    _buttonRowAI.distribution = UIStackViewDistributionFillEqually;
-
     _buttonRowFile = [[UIStackView alloc] initWithArrangedSubviews:@[_shareButton, _toggleButton]];
     _buttonRowFile.axis = UILayoutConstraintAxisHorizontal;
     _buttonRowFile.spacing = 8;
     _buttonRowFile.distribution = UIStackViewDistributionFillEqually;
 
-    _actionGrid = [[UIStackView alloc] initWithArrangedSubviews:@[_buttonRowAI, _buttonRowFile]];
+    _actionGrid = [[UIStackView alloc] initWithArrangedSubviews:@[_buttonRowFile]];
     _actionGrid.translatesAutoresizingMaskIntoConstraints = NO;
     _actionGrid.axis = UILayoutConstraintAxisVertical;
     _actionGrid.spacing = 8;
     _actionGrid.distribution = UIStackViewDistributionFillEqually;
     [_summaryStack addArrangedSubview:_actionGrid];
-    [_actionGrid.heightAnchor constraintEqualToConstant:84].active = YES;
+    [_actionGrid.heightAnchor constraintEqualToConstant:38].active = YES;
 
-    for (UIButton *button in @[_aiChatButton, _sendButton, _shareButton, _toggleButton]) {
+    for (UIButton *button in @[_shareButton, _toggleButton]) {
         [button.heightAnchor constraintEqualToConstant:38].active = YES;
     }
 
@@ -593,7 +577,7 @@ static const NSUInteger kMaxSearchHits = 2000;
     searchField.textColor = theme.primaryTextColor;
     searchField.backgroundColor = [theme.separatorColor colorWithAlphaComponent:0.32];
     searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:localize(@"crash.screen.search_placeholder", nil)
-                                                                       attributes:@{NSForegroundColorAttributeName: theme.secondaryTextColor}];
+                                                                       attributes:@{ NSForegroundColorAttributeName: theme.secondaryTextColor }];
 
     for (UITableViewCell *cell in _logTable.visibleCells) {
         if ([cell isKindOfClass:[CrashLogCell class]]) [(CrashLogCell *)cell applyTheme:theme];
@@ -1170,18 +1154,6 @@ static const NSUInteger kMaxSearchHits = 2000;
 
 #pragma mark - Actions
 
-- (void)actionAIChat {
-    if (self.analysis) [CrashLogAnalyzer refreshPathsForResult:self.analysis];
-    [self updateFileSegments];
-    WitchAIChatViewController *vc = [[WitchAIChatViewController alloc] initWithAnalysis:self.analysis exitCode:self.exitCode];
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
-    // OverFullScreen on iPhone: the chat's backdrop is the themed translucent
-    // color, so the crash screen must stay underneath it.
-    nav.modalPresentationStyle = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad
-        ? UIModalPresentationFormSheet : UIModalPresentationOverFullScreen;
-    [self presentViewController:nav animated:YES completion:nil];
-}
-
 - (void)actionShare {
     if (self.analysis) [CrashLogAnalyzer refreshPathsForResult:self.analysis];
     [self updateFileSegments];
@@ -1211,40 +1183,6 @@ static const NSUInteger kMaxSearchHits = 2000;
     activityVC.popoverPresentationController.sourceView = self.shareButton;
     activityVC.popoverPresentationController.sourceRect = self.shareButton.bounds;
     [self presentViewController:activityVC animated:YES completion:nil];
-}
-
-- (void)actionSendToDiscord {
-    if (!self.analysis) return;
-    [CrashLogAnalyzer refreshPathsForResult:self.analysis];
-    [self updateFileSegments];
-    __weak typeof(self) weakSelf = self;
-    [AppSheet showPromptWithTitle:localize(@"crash.screen.send_title", nil) message:localize(@"crash.screen.send_msg", nil) placeholder:localize(@"crash.screen.send_note_placeholder", nil) initialText:@"" onConfirm:^(NSString *noteText) {
-        NSString *note = noteText ?: @"";
-        UIAlertController *progress = [UIAlertController alertControllerWithTitle:localize(@"crash.screen.sending", nil)
-                                                                          message:@"0%"
-                                                                   preferredStyle:UIAlertControllerStyleAlert];
-        [weakSelf presentViewController:progress animated:YES completion:nil];
-        WitchLogUploadJob *job = [WitchLogReporter sendReportWithAnalysis:weakSelf.analysis
-                                                                 exitCode:weakSelf.exitCode
-                                                                     note:note
-                                                                 progress:^(double f) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                progress.message = [NSString stringWithFormat:@"%d%%", (int)(f * 100)];
-            });
-        } completion:^(BOOL success, NSString *logId, NSError *error){
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [progress dismissViewControllerAnimated:YES completion:^{
-                    if (success) {
-                        [ErrorPresenter showSuccess:localize(@"crash.screen.send_ok", nil)
-                                           message:[NSString stringWithFormat:localize(@"crash.screen.send_ok_msg", nil), logId ?: @""]];
-                    } else {
-                        [ErrorPresenter showNetworkError:error message:@"Send failed."];
-                    }
-                }];
-            });
-        }];
-        (void)job;
-    }];
 }
 
 - (void)actionClose {
