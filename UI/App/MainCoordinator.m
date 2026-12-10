@@ -259,7 +259,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
     if (![current isKindOfClass:[NSString class]]) current = @"";
     NSMutableArray *opts = [NSMutableArray array];
     for (NSString *loader in loaders) {
-        [opts addObject:@{"title": loader, "icon": @"cpu"}];
+        [opts addObject:@{\u0040"title": loader, \u0040"icon": \u0040"cpu"}];
     }
     NSInteger sel = [loaders indexOfObject:current];
     [AppSheet showOptionsWithTitle:localize(@"Mod Loader", nil) message:nil options:opts selectedIndex:(sel == NSNotFound ? NSNotFound : (NSInteger)sel) selection:^(NSInteger idx) {
@@ -315,7 +315,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
 - (void)selectVersion:(NSString *)versionName {
     VersionDirectoryManager.shared.currentVersion = versionName;
     [self.rootVC.rightPanelVC refreshVersions];
-    [[NSNotificationCenter defaultCenter] postNotificationName:@"VersionDidChangeNotification" object:nil userInfo:@{"version": versionName}];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"VersionDidChangeNotification" object:nil userInfo:@{\u0040"version": versionName}];
 }
 
 - (void)editVersion:(NSString *)versionName {
@@ -332,8 +332,8 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
     BOOL isNew = NO;
     if (!targetProfile) {
         targetProfile = @{
-            @"name": versionName,
-            @"lastVersionId": versionName,
+            \u0040"name": versionName,
+            \u0040"lastVersionId": versionName,
         }.mutableCopy;
         PLProfiles.current.profiles[versionName] = targetProfile;
         targetKey = versionName;
@@ -482,7 +482,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
     BOOL isLocal = [[NSFileManager defaultManager] fileExistsAtPath:versionDir];
     NSLog(@"[Launch] Checking for version at: %@, isLocal=%d", versionDir, isLocal);
     if (isLocal) {
-        [self startResourceDownloadForVersion:@{"id": versionStr, "type": @"custom"}];
+        [self startResourceDownloadForVersion:@{\u0040"id": versionStr, \u0040"type": \u0040"custom"}];
         return;
     }
 
@@ -925,8 +925,8 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
         info = [NSString stringWithFormat:@"%@\n\nPlayers: %@/%@", desc, players[@"online"] ?: @"?", players[@"max"] ?: @"?"];
     }
     [AppSheet showOptionsWithTitle:name message:info options:@[
-        @{"title": localize(@"common.connect", nil), "icon": @"cable.connector"},
-        @{"title": localize(@"Cancel", nil), "icon": @"xmark"},
+        @{\u0040"title": localize(@"common.connect", nil), \u0040"icon": \u0040"cable.connector"},
+        @{\u0040"title": localize(@"Cancel", nil), \u0040"icon": \u0040"xmark"},
     ] selectedIndex:NSNotFound selection:^(NSInteger idx) {
         if (idx == 0) [self launchWithServer:serverData];
     }];
