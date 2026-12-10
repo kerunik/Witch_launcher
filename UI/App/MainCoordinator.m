@@ -259,7 +259,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
     if (![current isKindOfClass:[NSString class]]) current = @"";
     NSMutableArray *opts = [NSMutableArray array];
     for (NSString *loader in loaders) {
-        [opts addObject:@{\u0040"title": loader, \u0040"icon": \u0040"cpu"}];
+        [opts addObject:@{ @"title": loader, @"icon": @"cpu" }];
     }
     NSInteger sel = [loaders indexOfObject:current];
     [AppSheet showOptionsWithTitle:localize(@"Mod Loader", nil) message:nil options:opts selectedIndex:(sel == NSNotFound ? NSNotFound : (NSInteger)sel) selection:^(NSInteger idx) {
@@ -315,7 +315,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
 - (void)selectVersion:(NSString *)versionName {
     VersionDirectoryManager.shared.currentVersion = versionName;
     [self.rootVC.rightPanelVC refreshVersions];
-    [[NSNotificationCenter defaultCenter] postNotificationName:@"VersionDidChangeNotification" object:nil userInfo:@{\u0040"version": versionName}];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"VersionDidChangeNotification" object:nil userInfo:@{ @"version": versionName }];
 }
 
 - (void)editVersion:(NSString *)versionName {
@@ -332,8 +332,8 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
     BOOL isNew = NO;
     if (!targetProfile) {
         targetProfile = @{
-            \u0040"name": versionName,
-            \u0040"lastVersionId": versionName,
+            @"name": versionName,
+            @"lastVersionId": versionName,
         }.mutableCopy;
         PLProfiles.current.profiles[versionName] = targetProfile;
         targetKey = versionName;
@@ -482,7 +482,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
     BOOL isLocal = [[NSFileManager defaultManager] fileExistsAtPath:versionDir];
     NSLog(@"[Launch] Checking for version at: %@, isLocal=%d", versionDir, isLocal);
     if (isLocal) {
-        [self startResourceDownloadForVersion:@{\u0040"id": versionStr, \u0040"type": \u0040"custom"}];
+        [self startResourceDownloadForVersion:@{ @"id": versionStr, @"type": @"custom" }];
         return;
     }
 
@@ -490,7 +490,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
     [[NSURLSession.sharedSession dataTaskWithURL:manifestURL completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (error || !data) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                NSError *launchError = error ?: [NSError errorWithDomain:@"WitchLaunch" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"Failed to fetch version manifest"}];
+                NSError *launchError = error ?: [NSError errorWithDomain:@"WitchLaunch" code:-1 userInfo:@{ NSLocalizedDescriptionKey: @"Failed to fetch version manifest" }];
                 [self completeLaunchProgressTaskWithError:launchError];
                 [self dismissProgressAlert];
                 [ErrorPresenter showNetworkError:error message:@"Failed to fetch version manifest"];
@@ -500,7 +500,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
         NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (!json[@"versions"]) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                NSError *launchError = [NSError errorWithDomain:@"WitchLaunch" code:-2 userInfo:@{NSLocalizedDescriptionKey: @"Invalid version manifest."}];
+                NSError *launchError = [NSError errorWithDomain:@"WitchLaunch" code:-2 userInfo:@{ NSLocalizedDescriptionKey: @"Invalid version manifest." }];
                 [self completeLaunchProgressTaskWithError:launchError];
                 [self dismissProgressAlert];
                 [ErrorPresenter showError:@"Error" message:@"Invalid version manifest."];
@@ -519,7 +519,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
         }
         if (!versionObj) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                NSError *launchError = [NSError errorWithDomain:@"WitchLaunch" code:-3 userInfo:@{NSLocalizedDescriptionKey: @"Cannot find version data."}];
+                NSError *launchError = [NSError errorWithDomain:@"WitchLaunch" code:-3 userInfo:@{ NSLocalizedDescriptionKey: @"Cannot find version data." }];
                 [self completeLaunchProgressTaskWithError:launchError];
                 [self dismissProgressAlert];
                 [ErrorPresenter showError:@"Error" message:@"Cannot find version data."];
@@ -542,7 +542,7 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
         dispatch_async(dispatch_get_main_queue(), ^{
             [strongSelf safeRemoveProgressObserver];
             strongSelf.downloadTask = nil;
-            NSError *launchError = [NSError errorWithDomain:@"WitchLaunch" code:-4 userInfo:@{NSLocalizedDescriptionKey: @"Failed to download Minecraft resources."}];
+            NSError *launchError = [NSError errorWithDomain:@"WitchLaunch" code:-4 userInfo:@{ NSLocalizedDescriptionKey: @"Failed to download Minecraft resources." }];
             [strongSelf completeLaunchProgressTaskWithError:launchError];
             [strongSelf dismissProgressAlert];
             [ErrorPresenter showError:@"Download Error" message:@"Failed to download Minecraft resources."];
@@ -925,8 +925,8 @@ static const NSTimeInterval kLaunchAutoHideDelay = 3.0;
         info = [NSString stringWithFormat:@"%@\n\nPlayers: %@/%@", desc, players[@"online"] ?: @"?", players[@"max"] ?: @"?"];
     }
     [AppSheet showOptionsWithTitle:name message:info options:@[
-        @{\u0040"title": localize(@"common.connect", nil), \u0040"icon": \u0040"cable.connector"},
-        @{\u0040"title": localize(@"Cancel", nil), \u0040"icon": \u0040"xmark"},
+        @{ @"title": localize(@"common.connect", nil), @"icon": @"cable.connector" },
+        @{ @"title": localize(@"Cancel", nil), @"icon": @"xmark" },
     ] selectedIndex:NSNotFound selection:^(NSInteger idx) {
         if (idx == 0) [self launchWithServer:serverData];
     }];
