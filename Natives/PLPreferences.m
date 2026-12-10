@@ -233,13 +233,7 @@
             @"proxy_token": @"",
             @"proxy_hmac": @"",
             @"curseforge_source": @"server",
-            @"curseforge_own_key": @"",
-            @"ai_enabled": @YES,
-            @"ai_source": @"server",
-            @"ai_own_key": @"",
-            @"ai_own_base": @"",
-            @"ai_own_model": @"",
-            @"ai_language": @"auto"
+            @"curseforge_own_key": @""
         }.mutableCopy,
         @"backup": @{
             @"enabled": @NO,
