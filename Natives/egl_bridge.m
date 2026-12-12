@@ -429,7 +429,7 @@ int pojavInitOpenGL() {
     if ([renderer isEqualToString:@ RENDERER_NAME_METAL] ||
         [renderer isEqualToString:@ RENDERER_NAME_METAL_MACOS]) {
         NSLog(@"[EGLBridge] Metal renderer (%@): launcher GL context disabled "
-              "(mod owns SDL + CAMetalLayer)", renderer);
+              @"(mod owns SDL + CAMetalLayer)", renderer);
         return JNI_TRUE;
     }
     BOOL isAuto = [renderer isEqualToString:@"auto"];
@@ -607,7 +607,7 @@ int pojavInitOpenGL() {
         NSString *tglmtPath = [frameworks stringByAppendingPathComponent:@ RENDERER_NAME_TGLMT];
         if (!egl_checked_dlopen(tglmtPath, "TGLMT (libtglmt.dylib)")) {
             NSLog(@"[EGLBridge] FATAL libtglmt.dylib missing in Frameworks — "
-                  "rebuild payload (make dep_tglmt) or pick another renderer");
+                  @"rebuild payload (make dep_tglmt) or pick another renderer");
         }
         if (![TGLMTConfig deviceSupportsTGLMT]) {
             NSLog(@"[EGLBridge] TGLMT WARNING: %@", [TGLMTConfig deviceSupportNote]);
@@ -741,7 +741,7 @@ void pojavMakeCurrent(basic_render_window_t* window) {
 void* pojavCreateContext(basic_render_window_t* contextSrc) {
     if (clientAPI == GLFW_NO_API) {
         // Game has selected Vulkan API to render
-n        return (__bridge void *)SurfaceViewController.surface.layer;
+        return (__bridge void *)SurfaceViewController.surface.layer;
     }
 
     static BOOL inited = NO;
