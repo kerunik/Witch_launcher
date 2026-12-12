@@ -397,7 +397,6 @@ void init_loadLTWConfig() {
     //         debugging (LTW wrapper logs, EGL readback/diag).
     BOOL renderLog = getPrefBool(@"debug.debug_render_log");
     if (renderLog) {
-        unsetenv("LIBGL_NOERROR");
         setenv("LTW_DEBUG", "1", 1);
         setenv("LTW_RENDER_LOG", "1", 1);
         setenv("AMETHYST_RENDER_LOG", "1", 1);
@@ -878,8 +877,8 @@ int launchJVMWithArgs(NSString *username, id launchTarget, int width, int height
                  @"1. Check that the debugger that provides JIT for Witch is still attached\n"
                  @"2. With StikDebug, assign \"Universal JIT 26\" (UniversalJIT26.js) to Witch\n"
                  @"3. Re-enable JIT for Witch, close and reopen Witch, then try again\n\n"
-                 "(Or pick another JIT method in Settings → Game → JIT.)\n\n"
-                 "Please send Documents/JITReport-latest.txt with your report.");
+                 @"(Or pick another JIT method in Settings → Game → JIT.)\n\n"
+                 @"Please send Documents/JITReport-latest.txt with your report.");
             [PLLogOutputView handleExitCode:1];
             return 1;
         }
@@ -1148,13 +1147,12 @@ int launchJVMWithArgs(NSString *username, id launchTarget, int width, int height
         // process before the game can plateau. Clamp it, don't just warn.
         allocmem = getPrefInt(@"java.allocated_memory");
     }
-    int requestedAlloc = allocmem;
+    // Clamp (auto and manual alike) to the Jetsam budget, silently. The
+    // "Witch reduced your RAM setting" warning dialog was removed on request:
+    // it popped up on every launch. The clamp itself must stay - without it
+    // iOS force-closes the game mid-play as soon as the heap ceiling exceeds
+    // the real Jetsam allowance.
     allocmem = capAllocationToJetsamAllowance(allocmem);
-    if (manualAllocation && allocmem != requestedAlloc) {
-        showDialog(localize(@"Warning", nil),
-            [NSString stringWithFormat:@"Your %d MB RAM setting exceeds the safe budget for this device/install. Witch reduced it to %d MB so Minecraft is not force-closed by iOS (Jetsam) mid-play. Lower the render distance or use Auto RAM for more headroom.",
-                requestedAlloc, allocmem]);
-    }
     int directmem = maxDirectMemoryMB(allocmem);
     NSLog(@"[JavaLauncher] Max RAM allocation is set to %d MB (direct buffer cap %d MB)", allocmem, directmem);
     if (!validateVirtualMemorySpace(allocmem)) {
@@ -1584,7 +1582,7 @@ int launchJVMWithArgs(NSString *username, id launchTarget, int width, int height
         UIKit_returnToSplitView();
         showDialog(localize(@"Error", nil),
             @"JIT memory test failed: the debugger cannot provide executable memory "
-             @"on this device, but the mirror path requires it.\n\n"
+             "on this device, but the mirror path requires it.\n\n"
              @"1. Update StikDebug to 3.1.6 or newer\n"
              @"2. Assign \"Universal JIT 26\" (UniversalJIT26.js) in StikDebug\n"
              @"3. Re-enable JIT for Witch, close and reopen Witch, then try again\n\n"
