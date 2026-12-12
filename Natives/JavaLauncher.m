@@ -397,6 +397,7 @@ void init_loadLTWConfig() {
     //         debugging (LTW wrapper logs, EGL readback/diag).
     BOOL renderLog = getPrefBool(@"debug.debug_render_log");
     if (renderLog) {
+        unsetenv("LIBGL_NOERROR");
         setenv("LTW_DEBUG", "1", 1);
         setenv("LTW_RENDER_LOG", "1", 1);
         setenv("AMETHYST_RENDER_LOG", "1", 1);
@@ -877,8 +878,8 @@ int launchJVMWithArgs(NSString *username, id launchTarget, int width, int height
                  @"1. Check that the debugger that provides JIT for Witch is still attached\n"
                  @"2. With StikDebug, assign \"Universal JIT 26\" (UniversalJIT26.js) to Witch\n"
                  @"3. Re-enable JIT for Witch, close and reopen Witch, then try again\n\n"
-                 @"(Or pick another JIT method in Settings → Game → JIT.)\n\n"
-                 @"Please send Documents/JITReport-latest.txt with your report.");
+                 "(Or pick another JIT method in Settings → Game → JIT.)\n\n"
+                 "Please send Documents/JITReport-latest.txt with your report.");
             [PLLogOutputView handleExitCode:1];
             return 1;
         }
@@ -1582,7 +1583,7 @@ int launchJVMWithArgs(NSString *username, id launchTarget, int width, int height
         UIKit_returnToSplitView();
         showDialog(localize(@"Error", nil),
             @"JIT memory test failed: the debugger cannot provide executable memory "
-             "on this device, but the mirror path requires it.\n\n"
+             @"on this device, but the mirror path requires it.\n\n"
              @"1. Update StikDebug to 3.1.6 or newer\n"
              @"2. Assign \"Universal JIT 26\" (UniversalJIT26.js) in StikDebug\n"
              @"3. Re-enable JIT for Witch, close and reopen Witch, then try again\n\n"
