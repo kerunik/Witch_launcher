@@ -39,8 +39,8 @@ extern int windowWidth, windowHeight;
         return;
     }
     CAMetalLayer *ml = (CAMetalLayer *)layer;
-    // TGLMT presents the target from RGBA8Unorm — the pixel format must match, otherwise
-    // presentTarget rejects it (black screen). Every other backend keeps the BGRA8 of ANGLE.
+    // TGLMT presenta từ target RGBA8Unorm — pixelFormat phải khớp, ngược lại
+    // presentTarget từ chối (màn hình đen). Mọi backend khác giữ BGRA8 của ANGLE.
     BOOL isTGLMT = [[PLProfiles resolveKeyForCurrentProfile:@"renderer"]
                     isEqualToString:@ RENDERER_NAME_TGLMT];
     MTLPixelFormat wantFormat = isTGLMT ? MTLPixelFormatRGBA8Unorm : MTLPixelFormatBGRA8Unorm;
@@ -55,16 +55,16 @@ extern int windowWidth, windowHeight;
     CGSize want = CGSizeMake(MAX(2, boundsSize.width * scale),
                              MAX(2, boundsSize.height * scale));
     if (isTGLMT) {
-        // TGLMT renders correctly with the drawable size at CreateWindow but the present copy
-        // min(target, drawable): the drawable is stuck at bounds×1 (736x414, set at
-        // init when contentsScale isn't available yet) making the whole screen crop+upscale 3x.
-        // The sync flow must follow the game's FRAMEBUFFER (windowWidth/Height =
-        // physical x video.resolution), not the physical drawable: MC draws
-        // into windowWidth x windowHeight then CAMetalLayer stretches the drawable
-n        // to the full layer. A physical target/drawable leaves the render frame smaller
-        // than the screen (black border when lowering reso) and distorted aspect when rotating to landscape.
-        // Fall back to bounds x scale when the game hasn't published a size yet (at
-        // init/updateSavedResolution not yet run).
+        // TGLMT render đúng drawableSize lúc CreateWindow nhưng present copy
+        // min(target, drawable): drawable kẹt ở bounds×1 (736x414, do set lúc
+        // init khi contentsScale chưa có) là toàn màn hình bị crop+upscale 3x.
+        // Luồng sync phải theo FRAMEBUFFER của game (windowWidth/Height =
+        // physical x video.resolution), không phải drawable physical: MC vẽ
+        // vào windowWidth x windowHeight rồi CAMetalLayer stretch drawable
+        // lên full layer. Target/drawable physical làm khung render nhỏ hơn
+        // màn hình (viền đen khi hạ reso) và méo aspect khi xoay ngang.
+        // Fallback về bounds x scale khi game chưa publish kích thước (lúc
+        // init/updateSavedResolution chưa chạy).
         CGSize fbWant = (windowWidth >= 2 && windowHeight >= 2)
             ? CGSizeMake(windowWidth, windowHeight) : want;
         if (ml.drawableSize.width != fbWant.width || ml.drawableSize.height != fbWant.height) {
@@ -120,9 +120,9 @@ n        // to the full layer. A physical target/drawable leaves the render fram
     }
 }
 
-// TGLMT keeps the render target following the drawable size at CreateWindow — when rotating the screen
-// the target must be Resized, otherwise the present letterboxes. The internal dlsym-bridge
-// (tglmt_bridge linked in the same binary) should be called directly, it is a no-op when not active.
+// TGLMT giữ target render theo drawable size lúc CreateWindow — xoay màn hình
+// phải Resize target, không thì present letterbox. dlsym-bridge nội bộ
+// (tglmt_bridge linked cùng binary) nên gọi trực tiếp, no-op khi không active.
 - (void)notifyTGLMTResizeIfNeeded {
     NSString *renderer = NSProcessInfo.processInfo.environment[@"AMETHYST_RENDERER"];
     if (![renderer isEqualToString:@ RENDERER_NAME_TGLMT]) {
@@ -132,11 +132,11 @@ n        // to the full layer. A physical target/drawable leaves the render fram
     CALayer *layer = self.layer;
     if (![layer isKindOfClass:CAMetalLayer.class]) return;
     CAMetalLayer *ml = (CAMetalLayer *)layer;
-    // Resize the target following the game's framebuffer (physical x video.resolution),
-    // not the physical drawable. Lowering reso means the game renders windowWidth x
-    // windowHeight; a full-size target would leave an uncovered border, and when rotating to landscape
-    // the target's aspect would mismatch the game's viewport (stretched image). Fallback
-    // to bounds x scale when the game hasn't published a size.
+    // Resize target theo framebuffer của game (physical x video.resolution),
+    // không phải drawable physical. Hạ reso thì game render windowWidth x
+    // windowHeight; target full-size sẽ để lại viền không phủ, xoay ngang
+    // thì target lệch aspect với viewport của game (ảnh kéo dãn). Fallback
+    // bounds x scale khi game chưa publish size.
     int w, h;
     if (windowWidth >= 2 && windowHeight >= 2) {
         w = (int)windowWidth;
