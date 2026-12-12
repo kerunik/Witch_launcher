@@ -31,6 +31,17 @@ static __weak LaunchSplashView *launchSplashView;
 }
 
 - (void)presentLaunchSplash {
+    // Catch a device rotation that happened while the game was still loading:
+    // back then the game had no window, so the resize never reached it and it
+    // kept the launch-time (portrait) size - frames then render squashed into
+    // part of the screen. Once the first frame is presented the game is
+    // provably up, so republish the current resolution once: that resyncs the
+    // drawable, the renderer bridges and the GLFW/SDL size events with
+    // whatever orientation the device ended up in. Pushing the same size on
+    // launches that never rotated is a harmless no-op. Runs whether or not
+    // the splash view itself is enabled.
+    [self scheduleFirstFrameResolutionSync];
+
     [self dismissLaunchSplash];
     if (!getPrefBool(@"appearance.launch_splash")) return;
     launchSplashBaselineSwap = pojavSwapCount();
@@ -47,6 +58,27 @@ static __weak LaunchSplashView *launchSplashView;
         dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf dismissLaunchSplash]; });
     }];
     [[NSRunLoop mainRunLoop] addTimer:launchSplashTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)scheduleFirstFrameResolutionSync {
+    // pojavSwapCount() bumps on every presented frame (all renderers route
+    // through the shared counter, same signal the splash dismissal uses).
+    uint64_t baseline = pojavSwapCount();
+    __weak typeof(self) weakSelf = self;
+    __block int ticks = 0;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *t) {
+        // Game exited before presenting anything: stop waiting (60s cap).
+        if (++ticks >= 120) {
+            [t invalidate];
+            return;
+        }
+        if (pojavSwapCount() <= baseline) return;
+        [t invalidate];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf updateSavedResolution];
+        });
+    }];
+    [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
 }
 
 - (void)dismissLaunchSplash {
