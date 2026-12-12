@@ -361,6 +361,49 @@ void pojavTerminate() {
     br_terminate();
 }
 
+// GLFW-bridge size-cache support. JNI_OnLoad fires while the JVM is barely
+// started - the game's classloader does not exist yet, so its
+// FindClass("org/lwjgl/glfw/GLFW") fails and vmGlfwClass /
+// method_internalWindowSizeChanged (the refs the event pump's
+// handleFramebufferSizeJava needs) can stay NULL for the whole session. By
+// glfwInit (this point) the GLFW class is guaranteed initialized in the game
+// classloader, so re-resolve the shared refs once here; the pump's queued
+// framebuffer-size events (queued by GameSurfaceView.syncLayerSize on every
+// rotation) then actually reach GLFW.internalWindowSizeChanged instead of
+// silently no-opping, and MC 26.x - which registers no GLFW size callbacks
+// and learns sizes only through the polled cache - finally resizes.
+static jmethodID s_internalChangeMonitorSize;
+
+extern void JNI_OnLoadGLFW(void);
+
+static void witchResolveGlfwBridgeForSizeDelivery(void) {
+    if (runtimeJavaVMPtr == NULL) return;
+    JNIEnv *env = NULL;
+    if ((*runtimeJavaVMPtr)->GetEnv(runtimeJavaVMPtr, (void **) &env, JNI_VERSION_1_4) != JNI_OK || env == NULL) return;
+    if (vmGlfwClass == NULL || method_internalWindowSizeChanged == NULL) {
+        // JNI_OnLoadGLFW dereferences runtimeJNIEnvPtr unconditionally; make
+        // sure it points at a valid env of THIS (attached, game) thread first.
+        runtimeJNIEnvPtr = env;
+        JNI_OnLoadGLFW();
+    }
+    if (vmGlfwClass == NULL) return;
+    if (s_internalChangeMonitorSize == NULL) {
+        s_internalChangeMonitorSize = (*env)->GetStaticMethodID(env, vmGlfwClass, "internalChangeMonitorSize", "(II)V");
+        if (s_internalChangeMonitorSize == NULL) {
+            if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+            return;
+        }
+    }
+    // Seed the Java monitor globals (mGLFWWindowWidth/Height + video mode)
+    // with the CURRENT launcher framebuffer: a rotation that happened while
+    // the JVM was booting had no queue consumer, and glfwCreateWindow copies
+    // mGLFWWindowWidth/Height verbatim into its GLFWWindowProperties - so
+    // without this the game window is created at the stale launch orientation
+    // and every frame renders into the wrong band until the next rotation.
+    (*env)->CallStaticVoidMethod(env, vmGlfwClass, s_internalChangeMonitorSize, windowWidth, windowHeight);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
+
 void* pojavGetCurrentContext() {
     return br_get_current();
 }
@@ -370,6 +413,10 @@ int pojavInit(BOOL useStackQueue) {
     isInputReady = 1;
     isUseStackQueueCall = useStackQueue;
     aasdl_setMainReady(@"lwjgl41_natives");
+    // Runs inside GLFW.glfwInit on a JVM-attached thread with the GLFW class
+    // initialized - the one reliable point to repair the bridge refs and seed
+    // the monitor globals before glfwCreateWindow reads them.
+    witchResolveGlfwBridgeForSizeDelivery();
     return JNI_TRUE;
 }
 
@@ -382,7 +429,7 @@ int pojavInitOpenGL() {
     if ([renderer isEqualToString:@ RENDERER_NAME_METAL] ||
         [renderer isEqualToString:@ RENDERER_NAME_METAL_MACOS]) {
         NSLog(@"[EGLBridge] Metal renderer (%@): launcher GL context disabled "
-              @"(mod owns SDL + CAMetalLayer)", renderer);
+              "(mod owns SDL + CAMetalLayer)", renderer);
         return JNI_TRUE;
     }
     BOOL isAuto = [renderer isEqualToString:@"auto"];
@@ -560,7 +607,7 @@ int pojavInitOpenGL() {
         NSString *tglmtPath = [frameworks stringByAppendingPathComponent:@ RENDERER_NAME_TGLMT];
         if (!egl_checked_dlopen(tglmtPath, "TGLMT (libtglmt.dylib)")) {
             NSLog(@"[EGLBridge] FATAL libtglmt.dylib missing in Frameworks — "
-                  @"rebuild payload (make dep_tglmt) or pick another renderer");
+                  "rebuild payload (make dep_tglmt) or pick another renderer");
         }
         if (![TGLMTConfig deviceSupportsTGLMT]) {
             NSLog(@"[EGLBridge] TGLMT WARNING: %@", [TGLMTConfig deviceSupportNote]);
@@ -694,7 +741,7 @@ void pojavMakeCurrent(basic_render_window_t* window) {
 void* pojavCreateContext(basic_render_window_t* contextSrc) {
     if (clientAPI == GLFW_NO_API) {
         // Game has selected Vulkan API to render
-        return (__bridge void *)SurfaceViewController.surface.layer;
+n        return (__bridge void *)SurfaceViewController.surface.layer;
     }
 
     static BOOL inited = NO;
