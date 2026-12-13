@@ -130,7 +130,14 @@ static int capAllocationToJetsamAllowance(int allocmem) {
     int effectiveHeap = (int)budget - kDirectMemoryReserveMB - kNativeReserveMB;
     if (effectiveHeap < 384) effectiveHeap = 384;
     int maxHeap = (int)((double)effectiveHeap / kHeapEffectiveRatio);
-    if (maxHeap > 1536) maxHeap = 1536;
+    // Backstop ceiling. The Jetsam budget above already adapts to the
+    // increased-memory-limit entitlement and the live allowance, so entitled
+    // devices get a generous 4 GB bound instead of the historical 1.5 GB,
+    // which pinned an 8 GB device (5.2 GB allowance, 4.9 GB derived heap) to
+    // a 1365 MB usable heap no matter what the slider asked for. Installs
+    // without the entitlement keep the historical 1536 MB.
+    int heapCeilingMB = extended ? 4096 : 1536;
+    if (maxHeap > heapCeilingMB) maxHeap = heapCeilingMB;
     if (allocmem > maxHeap) {
         NSLog(@"[JavaLauncher] RAM capped: %d MB -> %d MB (usable heap %.0f MB, budget=%.0f MB, available=%zu MB, physical=%.0f MB, extended=%d; direct/native reservation=%d MB)",
               allocmem, maxHeap, maxHeap * kHeapEffectiveRatio, budget, availableMem, physicalMB,
