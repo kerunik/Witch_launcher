@@ -52,7 +52,9 @@ emit() {
   echo "$k=$v"
 }
 
-emit "BASE_VERSION" "$BASE_VERSION"
+# Display-only suffix for the patched fork: the auto-generated release name
+# ("Witch Launcher Beta ${BASE_VERSION}") and release notes read BASE_VERSION.
+emit "BASE_VERSION" "${BASE_VERSION} Patched"
 emit "APP_VERSION" "$APP_VERSION"
 emit "SHORT_SHA" "$SHORT_SHA"
 emit "BUILD_DATE" "$BUILD_DATE"
