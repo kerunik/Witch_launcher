@@ -2,11 +2,21 @@
   <img src="Natives/logo/logo-dev.png" width="120" alt="Witch Launcher logo">
 </p>
 
-<h1 align="center">Witch Launcher</h1>
+<h1 align="center">Witch Launcher Patched</h1>
 
 <p align="center">
   <strong>Minecraft: Java Edition on iPhone and iPad.</strong><br>
-  A community-built iOS and iPadOS fork of Amethyst, maintained by DuyAnh662 (Za_d626).
+  A community-built iOS and iPadOS fork of Amethyst, maintained by DuyAnh662 (Za_d626).<br>
+  <strong>Patched build</strong> — upstream Witch Launcher with community gameplay fixes on top.
+</p>
+
+<p align="center">
+  <strong>What is patched in this build:</strong><br>
+  removed the "Profile overrides the global renderer" popup at launch ·
+  fixed screen rotation bugs ·
+  fixed RAM allocation, so the launcher memory slider now actually applies to the game ·
+  fixed hotbar taps not switching slots ·
+  fixed number-key input and chat text input
 </p>
 
 <div align="center">
@@ -128,7 +138,7 @@ Screenshots from a development build of Witch Launcher 0.0.4. The interface can 
 | <img src="media/IMG_3117.png" width="400" alt="Witch Launcher screenshot 15"> | <img src="media/IMG_3120.png" width="400" alt="Witch Launcher screenshot 16"> |
 | <img src="media/IMG_3121.png" width="400" alt="Witch Launcher screenshot 17"> | <img src="media/IMG_3122.png" width="400" alt="Witch Launcher screenshot 18"> |
 | <img src="media/IMG_3123.png" width="400" alt="Witch Launcher screenshot 19"> | <img src="media/witch_perf_1792592888.png" width="400" alt="Witch Launcher screenshot 20"> |
-| <img src="media/witch_perf_1792592906.png" width="400" alt="Witch Launcher screenshot 21"> |
+| <img src="media/witch_perf_1792592906.png" width="400" alt="Witch Launcher screenshot 21"> |  |
 
 ---
 
