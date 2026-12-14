@@ -615,12 +615,33 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
     }
 
     if (guiScale <= 0) return -1;
-    if (aasdl_winW <= 0 || aasdl_winH <= 0) return -1;
 
     /* The framebuffer the game renders (and lays its HUD out) into. */
     int framebufferWidth = windowWidth > 0 ? windowWidth : (int)lroundf(physicalWidth * resolutionScale);
     int framebufferHeight = windowHeight > 0 ? windowHeight : (int)lroundf(physicalHeight * resolutionScale);
     if (framebufferWidth <= 0 || framebufferHeight <= 0) return -1;
+
+    /* The touch x/y arrive in surface-view points, so the mapping below needs
+     * that same size. aasdl_winW/H are written only by the patched SDL3 UIKit
+     * backend (AASDL_NoteWindow, called at SDL window create/destroy), and
+     * GLFW-bridge sessions (Minecraft 26.x) never register an SDL window: the
+     * game renders straight into the launcher's own CAMetalLayer and SDL is
+     * used purely for event injection. The cache therefore stayed 0 for the
+     * whole session and every hotbar tap/swipe was rejected here before any
+     * geometry ran (the launcher log shows no "[SDLInject] SDL window up"
+     * line at all). Read the live surface bounds when the SDL cache is cold:
+     * that is exactly the space the callers report touches in, and the value
+     * aasdl_winW/H are meant to hold. */
+    CGFloat surfaceW = (CGFloat)aasdl_winW;
+    CGFloat surfaceH = (CGFloat)aasdl_winH;
+    if (surfaceW <= 0.0 || surfaceH <= 0.0) {
+        GameSurfaceView *gameSurface = [SurfaceViewController surface];
+        if (gameSurface == nil) return -1;
+        CGSize surfaceBounds = gameSurface.bounds.size;
+        surfaceW = surfaceBounds.width;
+        surfaceH = surfaceBounds.height;
+    }
+    if (surfaceW <= 0.0 || surfaceH <= 0.0) return -1;
 
     /* Match MC 26.3's Window.setGuiScale: guiScaled = ceil(fb / scale). Integer
      * division truncates and shifts the whole bar left by up to 1 gui pixel
@@ -631,8 +652,8 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
     int guiHeight = aasdl_guiWidth(framebufferHeight);
 
     /* Touch position -> GUI units. */
-    CGFloat guiX = x * ((CGFloat)framebufferWidth / ((CGFloat)guiScale * (CGFloat)aasdl_winW));
-    CGFloat guiY = y * ((CGFloat)framebufferHeight / ((CGFloat)guiScale * (CGFloat)aasdl_winH));
+    CGFloat guiX = x * ((CGFloat)framebufferWidth / ((CGFloat)guiScale * surfaceW));
+    CGFloat guiY = y * ((CGFloat)framebufferHeight / ((CGFloat)guiScale * surfaceH));
 
     /* Vanilla's integer GUI coordinates: the hotbar starts at guiWidth / 2 -
      * 91 and sits on the bottom edge. */
