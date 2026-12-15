@@ -94,7 +94,7 @@ hooked_ProcessImpl_forkAndExec(JNIEnv *env, jobject process, jint mode, jbyteArr
     // Here we only handle the "open" command
     if (strcmp(basename(pProg), "open")) {
         (*env)->ReleaseByteArrayElements(env, prog, (jbyte *)pProg, 0);
-        return orig_ProcessImpl_forkAndExec(env, process, mode, helperpath, prog, argBlock, argc, envBlock, envc, dir, std_fds, redirectErrorStream);
+        return orig_ProcessImpl_forkAndExec(env, process, jint mode, jbyteArray helperpath, jbyteArray prog, jbyteArray argBlock, jint argc, jbyteArray envBlock, jint envc, jbyteArray dir, jintArray std_fds, jboolean redirectErrorStream);
     }
 
     char *path = (char *)((*env)->GetByteArrayElements(env, argBlock, NULL));
@@ -367,7 +367,7 @@ GUARDED_INVOKE(FramebufferSize, (void *window, int w, int h), (window, w, h))
 GUARDED_INVOKE(Key, (void *window, int key, int scancode, int action, int mods), (window, key, scancode, action, mods))
 GUARDED_INVOKE(MouseButton, (void *window, int button, int action, int mods), (window, button, action, mods))
 GUARDED_INVOKE(Scroll, (void *window, double xoff, double yoff), (window, xoff, yoff))
-GUARDED_INVOKE(WindowFocus, (void *window, int focused), (window, focused))
+GUARDED_INVOKE(WindowFocus, (void *window, int focused, int iconified), (window, focused))
 GUARDED_INVOKE(WindowIconify, (void *window, int iconified), (window, iconified))
 GUARDED_INVOKE(WindowPos, (void *window, int x, int y), (window, x, y))
 GUARDED_INVOKE(WindowSize, (void *window, int w, int h), (window, w, h))
@@ -658,8 +658,43 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
     /* Vanilla's integer GUI coordinates: the hotbar starts at guiWidth / 2 -
      * 91 and sits on the bottom edge. */
     int barX = guiWidth / 2 - 91;
-    int barY = guiHeight - 22;
+
+    /* control.hotbar_touch_offset raises the invisible hit zone by N screen
+     * points (Settings -> Controls). Mods that move the hotbar up - and the
+     * iOS home-gesture strip that swallows taps along the bottom edge - leave
+     * the vanilla bottom zone misaligned with the rendered bar; shifting the
+     * zone by the same on-screen amount puts it back over the bar. The slider
+     * value converts to GUI units with the same factor as guiY above, so N pt
+     * on the slider equals N pt of on-screen shift. */
+    CGFloat offsetPoints = getPrefFloat(@"control.hotbar_touch_offset");
+    CGFloat offsetGui = offsetPoints * ((CGFloat)framebufferHeight / ((CGFloat)guiScale * surfaceH));
+    int barY = guiHeight - 22 - (int)lroundf(offsetGui);
+    if (barY < 0) barY = 0;
+
+    /* Rate-limited diagnostics for the "hotbar works sometimes" reports:
+     * every touch that lands on or near the bar (hit or miss) prints the
+     * exact geometry the hit test used, so a failed tap shows whether it was
+     * seen at all and which input (guiScale, sizes, offset) misplaced the
+     * zone. Touches far above or beside the bar never log; a drag lingering
+     * inside the near-bar window throttles to 5 lines/s. */
+    static double lastHotbarDiagSec;
+    double nowSec = CACurrentMediaTime();
+    BOOL nearBar = guiX >= barX - 60.0 && guiX <= barX + 242.0 &&
+                   guiY >= barY - 60.0 && guiY <= barY + 82.0;
+    if (nearBar && nowSec - lastHotbarDiagSec > 0.2) {
+        lastHotbarDiagSec = nowSec;
+        NSLog(@"[HotbarTouch] gui=(%.1f,%.1f) zone x=%d..%d y=%d..%d surf=%.0fx%.0f fb=%dx%d scale=%d offset=%.0fpt",
+              guiX, guiY, barX, barX + 182, barY, barY + 22,
+              surfaceW, surfaceH, windowWidth, windowHeight, guiScale, offsetPoints);
+    }
+
     if (guiY < barY) return -1;
+    /* Keep the zone exactly 22 GUI units tall: with an offset, taps below
+     * the raised bar (the freed bottom strip) fall through to the look
+     * gesture instead of selecting slots next to the home edge. Without an
+     * offset the bound only trims touches at the exact bottom edge row,
+     * matching vanilla. */
+    if (guiY >= barY + 22) return -1;
     if (guiX < barX || guiX >= barX + 182) return -1;
 
     /* The vanilla hotbar is 182x22 logical pixels with nine 20px slots and a
