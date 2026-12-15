@@ -110,7 +110,7 @@ hooked_ProcessImpl_forkAndExec(JNIEnv *env, jobject process, jint mode, jbyteArr
  * which is used to ignore "Operation not permitted"
  */
 jlong hooked_ProcessHandleImpl_isAlive0(JNIEnv *env, jclass clazz, jlong jpid) {
-    jlong result = orig_ProcessHandleImpl_isAlive0(env, clazz, jpid);
+    jlong result = orig_ProcessHandleImpl_isAlive0(env, clazz, jlong jpid);
     if ((*env)->ExceptionOccurred(env)) {
         (*env)->ExceptionClear(env);
     }
@@ -585,8 +585,13 @@ static int aasdl_winH = 0;
  * guiScale). The FidelityFX agent reports the game's own values, so the
  * FidelityFX features never change the HUD's size and this formula stays
  * correct in every mode. */
-static int aasdl_guiWidth(int framebufferWidth) {
-    return (int)ceilf((CGFloat)framebufferWidth / (CGFloat)guiScale);
+static int aasdl_calculateGuiScale(void);
+
+/* GUI-space width of a framebuffer edge at an explicit scale - the hit test
+ * derives its own scale (see callback_SurfaceViewController_touchHotbar) and
+ * must not read the shared global. */
+static int aasdl_guiWidthScaled(int framebufferWidth, int scale) {
+    return (int)ceilf((CGFloat)framebufferWidth / (CGFloat)scale);
 }
 
 /* Hit test for the vanilla hotbar.
@@ -609,12 +614,32 @@ static int aasdl_guiWidth(int framebufferWidth) {
  * Every hotbar tap therefore missed the bar, the touch fell through to the
  * look/primary gesture and the camera rotated instead of the slot changing.
  */
+/* options.txt identity (size ^ mtime) so an in-game GUI scale switch - which
+ * flushes the file but fires no launcher resize - re-derives the hit-test
+ * scale too. One stat() per touch; the full re-read fires only on change. */
+static long long hotbarHitOptStamp = -1;
+static int hotbarHitScale = 0;
+static int hotbarHitFbW = -1, hotbarHitFbH = -1;
+
+static long long aasdl_optionsStamp(void) {
+    static NSString *cachedPath;
+    if (cachedPath == nil) {
+        const char *gameDir = getenv("POJAV_GAME_DIR_PROFILE");
+        if (!gameDir || !*gameDir) gameDir = getenv("POJAV_GAME_DIR");
+        if (!gameDir || !*gameDir) return -1;
+        cachedPath = [@(gameDir) stringByAppendingPathComponent:@"options.txt"];
+    }
+    NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:cachedPath error:nil];
+    if (!attrs) return -1;
+    NSDate *mtime = attrs.fileModificationDate;
+    return ((long long)attrs.fileSize)
+         ^ (mtime ? (long long)(mtime.timeIntervalSince1970 * 1000.0) << 20 : 0LL);
+}
+
 int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
     if (isGrabbing == JNI_FALSE) {
         return -1;
     }
-
-    if (guiScale <= 0) return -1;
 
     /* The framebuffer the game renders (and lays its HUD out) into. */
     int framebufferWidth = windowWidth > 0 ? windowWidth : (int)lroundf(physicalWidth * resolutionScale);
@@ -643,23 +668,79 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
     }
     if (surfaceW <= 0.0 || surfaceH <= 0.0) return -1;
 
+    /* #9: the shared guiScale global is written by paths whose values age
+     * differently - CallbackBridge_nativeSendScreenSize (live framebuffer,
+     * correct), UIKit_updateMCGuiScale (Java; GLFW-bridge sessions derive it
+     * from the launch-time glfw.windowSize property, which goes stale after a
+     * rotation) and AASDL_NoteWindow (SDL sessions). A stale push between
+     * launcher resizes left this hit test mapping taps with a wrong factor -
+     * the "hotbar taps work sometimes" pattern. Derive the scale here from
+     * the live framebuffer and options.txt instead, recomputing only when one
+     * of them actually changes. */
+    long long optStamp = aasdl_optionsStamp();
+    if (framebufferWidth != hotbarHitFbW || framebufferHeight != hotbarHitFbH ||
+        optStamp != hotbarHitOptStamp) {
+        hotbarHitFbW = framebufferWidth;
+        hotbarHitFbH = framebufferHeight;
+        hotbarHitOptStamp = optStamp;
+        int derived = aasdl_calculateGuiScale();
+        if (derived > 0) hotbarHitScale = derived;
+    }
+    int hitScale = hotbarHitScale > 0 ? hotbarHitScale : guiScale;
+    if (hitScale <= 0) return -1;
+
     /* Match MC 26.3's Window.setGuiScale: guiScaled = ceil(fb / scale). Integer
      * division truncates and shifts the whole bar left by up to 1 gui pixel
      * (5 fb px at scale 5) when fb/scale is fractional, e.g. 2208/5 = 441.6.
      * With the FidelityFX render scale active the game lays the HUD out for
      * the (smaller) render target, so the same factor has to be used here. */
-    int guiWidth = aasdl_guiWidth(framebufferWidth);
-    int guiHeight = aasdl_guiWidth(framebufferHeight);
+    int guiWidth = aasdl_guiWidthScaled(framebufferWidth, hitScale);
+    int guiHeight = aasdl_guiWidthScaled(framebufferHeight, hitScale);
 
     /* Touch position -> GUI units. */
-    CGFloat guiX = x * ((CGFloat)framebufferWidth / ((CGFloat)guiScale * surfaceW));
-    CGFloat guiY = y * ((CGFloat)framebufferHeight / ((CGFloat)guiScale * surfaceH));
+    CGFloat guiX = x * ((CGFloat)framebufferWidth / ((CGFloat)hitScale * surfaceW));
+    CGFloat guiY = y * ((CGFloat)framebufferHeight / ((CGFloat)hitScale * surfaceH));
 
     /* Vanilla's integer GUI coordinates: the hotbar starts at guiWidth / 2 -
      * 91 and sits on the bottom edge. */
     int barX = guiWidth / 2 - 91;
-    int barY = guiHeight - 22;
+
+    /* control.hotbar_touch_offset raises the invisible hit zone by N screen
+     * points (Settings -> Controls). Mods that move the hotbar up - and the
+     * iOS home-gesture strip that swallows taps along the bottom edge - leave
+     * the vanilla bottom zone misaligned with the rendered bar; shifting the
+     * zone by the same on-screen amount puts it back over the bar. The slider
+     * value converts to GUI units with the same factor as guiY above, so N pt
+     * on the slider equals N pt of on-screen shift. */
+    CGFloat offsetPoints = getPrefFloat(@"control.hotbar_touch_offset");
+    CGFloat offsetGui = offsetPoints * ((CGFloat)framebufferHeight / ((CGFloat)hitScale * surfaceH));
+    int barY = guiHeight - 22 - (int)lroundf(offsetGui);
+    if (barY < 0) barY = 0;
+
+    /* Rate-limited diagnostics for the "hotbar works sometimes" reports:
+     * every touch that lands on or near the bar (hit or miss) prints the
+     * exact geometry the hit test used, so a failed tap shows whether it was
+     * seen at all and which input (guiScale, sizes, offset) misplaced the
+     * zone. Touches far above or beside the bar never log; a drag lingering
+     * inside the near-bar window throttles to 5 lines/s. */
+    static double lastHotbarDiagSec;
+    double nowSec = CACurrentMediaTime();
+    BOOL nearBar = guiX >= barX - 60.0 && guiX <= barX + 242.0 &&
+                   guiY >= barY - 60.0 && guiY <= barY + 82.0;
+    if (nearBar && nowSec - lastHotbarDiagSec > 0.2) {
+        lastHotbarDiagSec = nowSec;
+        NSLog(@"[HotbarTouch] gui=(%.1f,%.1f) zone x=%d..%d y=%d..%d surf=%.0fx%.0f fb=%dx%d scale=%d offset=%.0fpt",
+              guiX, guiY, barX, barX + 182, barY, barY + 22,
+              surfaceW, surfaceH, windowWidth, windowHeight, hitScale, offsetPoints);
+    }
+
     if (guiY < barY) return -1;
+    /* Keep the zone exactly 22 GUI units tall: with an offset, taps below
+     * the raised bar (the freed bottom strip) fall through to the look
+     * gesture instead of selecting slots next to the home edge. Without an
+     * offset the bound only trims touches at the exact bottom edge row,
+     * matching vanilla. */
+    if (guiY >= barY + 22) return -1;
     if (guiX < barX || guiX >= barX + 182) return -1;
 
     /* The vanilla hotbar is 182x22 logical pixels with nine 20px slots and a
