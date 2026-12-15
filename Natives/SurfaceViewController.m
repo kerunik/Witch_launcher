@@ -317,7 +317,7 @@ static GameSurfaceView* pojavWindow;
     self.inputTextField.autocorrectionType = UITextAutocorrectionTypeNo;
     self.inputTextField.spellCheckingType = UITextSpellCheckingTypeNo;
     self.inputTextField.smartQuotesType = UITextSmartQuotesTypeNo;
-    self.inputTextField.smartDashesType = UITextSmartDashesTypeNo;
+    self.inputTextField.smartDashesType = UITextSmartQuotesTypeNo;
     self.inputTextField.smartInsertDeleteType = UITextSmartInsertDeleteTypeNo;
     self.inputTextField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.inputTextField.sendChar = ^(jchar keychar){
@@ -350,6 +350,7 @@ static GameSurfaceView* pojavWindow;
         if (!strongSelf) return;
         NSLog(@"Input: Mouse disconnected!");
         GCMouse* mouse = note.object;
+        [mouse.mouseInput mouseMovedHandler];
         mouse.mouseInput.mouseMovedHandler = nil;
         mouse.mouseInput.leftButton.pressedChangedHandler = nil;
         mouse.mouseInput.middleButton.pressedChangedHandler = nil;
@@ -586,7 +587,7 @@ static GameSurfaceView* pojavWindow;
         return;
     }
 
-    NSString *source = getPrefObject(@"video.microphone_source");
+    NSString *prefName = getPrefObject(@"video.microphone_source");
     NSArray<NSString *> *preferredOrder = nil;
     if (!source || [source isEqualToString:@"auto"]) {
         preferredOrder = @[@"Front", @"Bottom", @"Back"];
@@ -1707,12 +1708,21 @@ static NSTimer* staleTouchSweepTimer = nil;
             continue; // handle this in a different place
         }
         CGPoint locationInView = [touch locationInView:self.surfaceView];
-        currentHotbarSlot = self.enableHotbarGestures ?
+        int hotbarSlot = self.enableHotbarGestures ?
             callback_SurfaceViewController_touchHotbar(locationInView.x, locationInView.y) : -1;
-        if ([self isTouchInactive:self.hotbarTouch] && currentHotbarSlot != -1) {
-            self.hotbarTouch = touch;
+        /* Re-arm the hotbar gesture only while no hotbar touch is active.
+         * Recomputing currentHotbarSlot for every new touch clobbered the
+         * slot of an in-progress hotbar slide the moment a second finger
+         * landed anywhere on the surface; the next slide step then re-sent
+         * the stale slot's key and an active drag could select a wrong
+         * slot. The second finger still becomes the primary touch below. */
+        if ([self isTouchInactive:self.hotbarTouch]) {
+            currentHotbarSlot = hotbarSlot;
+            if (hotbarSlot != -1) {
+                self.hotbarTouch = touch;
+            }
         }
-        if ([self isTouchInactive:self.primaryTouch] && currentHotbarSlot == -1) {
+        if ([self isTouchInactive:self.primaryTouch] && hotbarSlot == -1) {
             self.primaryTouch = touch;
         }
         [self sendTouchEvent:touch withUIEvent:event withEvent:ACTION_DOWN];
