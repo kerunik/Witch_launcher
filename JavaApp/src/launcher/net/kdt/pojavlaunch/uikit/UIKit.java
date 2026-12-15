@@ -72,18 +72,30 @@ public class UIKit {
         String str = MCOptionUtils.get("guiScale");
         guiScale = (str == null ? 0 :Integer.parseInt(str));
 
-        // Window size comes from the glfw.windowSize property set at launch;
-        // do NOT read org.lwjgl.glfw.GLFW statics here — initializing LWJGL in
-        // the launcher's classloader conflicts with Fabric/Knot's separate
-        // classloader ("liblwjgl.dylib already loaded in another classloader").
+        // Read the LIVE game framebuffer size from the GLFW shim's statics:
+        // internalWindowSizeChanged refreshes them on every launcher resize,
+        // so they track rotations and resolution changes. The old code used
+        // the glfw.windowSize property, which is pinned at launch - after any
+        // rotation it went stale, and this method (called on EVERY mouse grab
+        // via GLFW.glfwSetInputMode) then pushed a wrong scale into the
+        // native hotbar hit test: the "hotbar taps work sometimes" bug.
+        // Field reads of an already-initialized class are safe (its static
+        // block is pure Java), and the catch only guards a not-yet-loaded
+        // GLFW, falling back to the launch-time property.
         int winW = 1280, winH = 720;
-        String sizeStr = System.getProperty("glfw.windowSize");
-        if (sizeStr != null) {
-            try {
-                String[] size = sizeStr.split("x");
-                winW = Integer.parseInt(size[0]);
-                winH = Integer.parseInt(size[1]);
-            } catch (Exception ignored) {}
+        try {
+            winW = org.lwjgl.glfw.GLFW.mGLFWWindowWidth;
+            winH = org.lwjgl.glfw.GLFW.mGLFWWindowHeight;
+        } catch (Throwable ignored) {}
+        if (winW <= 0 || winH <= 0) {
+            String sizeStr = System.getProperty("glfw.windowSize");
+            if (sizeStr != null) {
+                try {
+                    String[] size = sizeStr.split("x");
+                    winW = Integer.parseInt(size[0]);
+                    winH = Integer.parseInt(size[1]);
+                } catch (Exception ignored) {}
+            }
         }
         int scale = Math.max(Math.min(winW / 320, winH / 240), 1);
         if(scale < guiScale || guiScale == 0){
