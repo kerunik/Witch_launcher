@@ -39,11 +39,11 @@
 [English (United Kingdom)](docs/readme/README.en-GB.md) · [Pirate English](docs/readme/README.en-PT.md) · [English (Upside Down)](docs/readme/README.en-UD.md) · [español](docs/readme/README.es.md)<br>
 [eesti](docs/readme/README.et.md) · [فارسی](docs/readme/README.fa.md) · [suomi](docs/readme/README.fi.md) · [Filipino](docs/readme/README.fil.md)<br>
 [français](docs/readme/README.fr.md) · [עברית](docs/readme/README.he.md) · [हिन्दी](docs/readme/README.hi.md) · [magyar](docs/readme/README.hu.md)<br>
-[Indonesia](docs/readme/README.id.md) · [Italiano](docs/readme/README.it.md) · [日本語](docs/readme/README.ja.md) · [қазақ тіле](docs/readme/README.kk.md)<br>
-[한국어](docs/readme/README.ko.md) · [Latina](docs/readme/README.la.md) · [LOLCAT](docs/readme/README.lol.md) · [lietuvių](docs/readme/README.lt.md)<br>
+[Indonesia](docs/readme/README.id.md) · [italiano](docs/readme/README.it.md) · [日本語](docs/readme/README.ja.md) · [қазақ тілі](docs/readme/README.kk.md)<br>
+[한국어](docs/readme/README.ko.md) · [Latin](docs/readme/README.la.md) · [LOLCAT](docs/readme/README.lol.md) · [lietuvių](docs/readme/README.lt.md)<br>
 [Bahasa Melayu](docs/readme/README.ms.md) · [Nederlands](docs/readme/README.nl.md) · [norsk](docs/readme/README.no.md) · [polski](docs/readme/README.pl.md)<br>
 [Pirate](docs/readme/README.pr.md) · [português](docs/readme/README.pt.md) · [português (Brasil)](docs/readme/README.pt-BR.md) · [română](docs/readme/README.ro.md)<br>
-[русский](docs/readme/README.ru.md) · [slovenčina](docs/readme/README.sk.md) · [српски (srpski latinica)](docs/readme/README.sr-Latn.md) · [srpski](docs/readme/README.sr.md)<br>
+[русский](docs/readme/README.ru.md) · [slovenčina](docs/readme/README.sk.md) · [српски](docs/readme/README.sr.md) · [srpski (latinica)](docs/readme/README.sr-Latn.md)<br>
 [svenska](docs/readme/README.sv.md) · [ไทย](docs/readme/README.th.md) · [Türkçe](docs/readme/README.tr.md) · [татар](docs/readme/README.tt.md)<br>
 [українська](docs/readme/README.uk.md) · [Tiếng Việt](docs/readme/README.vi.md) · [简体中文](docs/readme/README.zh-Hans.md) · [繁體中文](docs/readme/README.zh-Hant.md)
 
@@ -135,7 +135,7 @@ Screenshots from a development build of Witch Launcher 0.0.4. The interface can 
 | <img src="media/IMG_3106.png" width="400" alt="Witch Launcher screenshot 7"> | <img src="media/IMG_3107.png" width="400" alt="Witch Launcher screenshot 8"> |
 | <img src="media/IMG_3108.png" width="400" alt="Witch Launcher screenshot 9"> | <img src="media/IMG_3109.png" width="400" alt="Witch Launcher screenshot 10"> |
 | <img src="media/IMG_3110.png" width="400" alt="Witch Launcher screenshot 11"> | <img src="media/IMG_3112.png" width="400" alt="Witch Launcher screenshot 12"> |
-| <img src="media/IMG_3113.png" width="400" alt="Witch Launcher screenshot 14"> | <img src="media/IMG_3116.png" width="400" alt="Witch Launcher screenshot 15"> |
+| <img src="media/IMG_3113.png" width="400" alt="Witch Launcher screenshot 13"> | <img src="media/IMG_3116.png" width="400" alt="Witch Launcher screenshot 14"> |
 | <img src="media/IMG_3117.png" width="400" alt="Witch Launcher screenshot 15"> | <img src="media/IMG_3120.png" width="400" alt="Witch Launcher screenshot 16"> |
 | <img src="media/IMG_3121.png" width="400" alt="Witch Launcher screenshot 17"> | <img src="media/IMG_3122.png" width="400" alt="Witch Launcher screenshot 18"> |
 | <img src="media/IMG_3123.png" width="400" alt="Witch Launcher screenshot 19"> | <img src="media/witch_perf_1792592888.png" width="400" alt="Witch Launcher screenshot 20"> |
@@ -227,20 +227,20 @@ Witch Launcher ships with **52 language packs**. Open **Settings → General →
 | `fi` | [suomi](docs/readme/README.fi.md) | `fil` | [Filipino](docs/readme/README.fil.md) |
 | `fr` | [français](docs/readme/README.fr.md) | `he` | [עברית](docs/readme/README.he.md) |
 | `hi` | [हिन्दी](docs/readme/README.hi.md) | `hu` | [magyar](docs/readme/README.hu.md) |
-| `id` | [Indonesia](docs/readme/README.id.md) | `it` | [Italiano](docs/readme/README.it.md) |
-| `ja` | [日本語](docs/readme/README.ja.md) | `kk` | [қазақ тіле](docs/readme/README.kk.md) |
-| `ko` | [한국어](docs/readme/README.ko.md) | `la` | [Latina](docs/readme/README.la.md) |
+| `id` | [Indonesia](docs/readme/README.id.md) | `it` | [italiano](docs/readme/README.it.md) |
+| `ja` | [日本語](docs/readme/README.ja.md) | `kk` | [қазақ тілі](docs/readme/README.kk.md) |
+| `ko` | [한국어](docs/readme/README.ko.md) | `la` | [Latin](docs/readme/README.la.md) |
 | `lol` | [LOLCAT](docs/readme/README.lol.md) | `lt` | [lietuvių](docs/readme/README.lt.md) |
 | `ms` | [Bahasa Melayu](docs/readme/README.ms.md) | `nl` | [Nederlands](docs/readme/README.nl.md) |
 | `no` | [norsk](docs/readme/README.no.md) | `pl` | [polski](docs/readme/README.pl.md) |
 | `pr` | [Pirate](docs/readme/README.pr.md) | `pt` | [português](docs/readme/README.pt.md) |
 | `pt-BR` | [português (Brasil)](docs/readme/README.pt-BR.md) | `ro` | [română](docs/readme/README.ro.md) |
 | `ru` | [русский](docs/readme/README.ru.md) | `sk` | [slovenčina](docs/readme/README.sk.md) |
-| `sr` | [српски (srpski latinica)](docs/readme/README.sr-Latn.md) | `sr-Latn` | [srpski](docs/readme/README.sr.md) |
+| `sr` | [српски](docs/readme/README.sr.md) | `sr-Latn` | [srpski (latinica)](docs/readme/README.sr-Latn.md) |
 | `sv` | [svenska](docs/readme/README.sv.md) | `th` | [ไทย](docs/readme/README.th.md) |
 | `tr` | [Türkçe](docs/readme/README.tr.md) | `tt` | [татар](docs/readme/README.tt.md) |
 | `uk` | [українська](docs/readme/README.uk.md) | `vi` | [Tiếng Việt](docs/readme/README.vi.md) |
-| `zh-Hans` | [简体中文](docs/readme/README.zh-Hans.md) | `zh-Hant` | [繁體中文](docs/readme/README.zh-Hant.md)
+| `zh-Hans` | [简体中文](docs/readme/README.zh-Hans.md) | `zh-Hant` | [繁體中文](docs/readme/README.zh-Hant.md) |
 
 The app ships all **52 language packs**. README translations are available for **all 52 languages**, including English.
 
