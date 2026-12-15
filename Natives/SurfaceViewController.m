@@ -317,7 +317,7 @@ static GameSurfaceView* pojavWindow;
     self.inputTextField.autocorrectionType = UITextAutocorrectionTypeNo;
     self.inputTextField.spellCheckingType = UITextSpellCheckingTypeNo;
     self.inputTextField.smartQuotesType = UITextSmartQuotesTypeNo;
-    self.inputTextField.smartDashesType = UITextSmartQuotesTypeNo;
+    self.inputTextField.smartDashesType = UITextSmartDashesTypeNo;
     self.inputTextField.smartInsertDeleteType = UITextSmartInsertDeleteTypeNo;
     self.inputTextField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.inputTextField.sendChar = ^(jchar keychar){
@@ -350,7 +350,6 @@ static GameSurfaceView* pojavWindow;
         if (!strongSelf) return;
         NSLog(@"Input: Mouse disconnected!");
         GCMouse* mouse = note.object;
-        [mouse.mouseInput mouseMovedHandler];
         mouse.mouseInput.mouseMovedHandler = nil;
         mouse.mouseInput.leftButton.pressedChangedHandler = nil;
         mouse.mouseInput.middleButton.pressedChangedHandler = nil;
@@ -587,7 +586,7 @@ static GameSurfaceView* pojavWindow;
         return;
     }
 
-    NSString *prefName = getPrefObject(@"video.microphone_source");
+    NSString *source = getPrefObject(@"video.microphone_source");
     NSArray<NSString *> *preferredOrder = nil;
     if (!source || [source isEqualToString:@"auto"]) {
         preferredOrder = @[@"Front", @"Bottom", @"Back"];
