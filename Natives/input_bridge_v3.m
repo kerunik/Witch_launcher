@@ -110,7 +110,7 @@ hooked_ProcessImpl_forkAndExec(JNIEnv *env, jobject process, jint mode, jbyteArr
  * which is used to ignore "Operation not permitted"
  */
 jlong hooked_ProcessHandleImpl_isAlive0(JNIEnv *env, jclass clazz, jlong jpid) {
-    jlong result = orig_ProcessHandleImpl_isAlive0(env, clazz, jlong jpid);
+    jlong result = orig_ProcessHandleImpl_isAlive0(env, clazz, jpid);
     if ((*env)->ExceptionOccurred(env)) {
         (*env)->ExceptionClear(env);
     }
