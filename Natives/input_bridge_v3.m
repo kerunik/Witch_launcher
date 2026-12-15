@@ -94,7 +94,7 @@ hooked_ProcessImpl_forkAndExec(JNIEnv *env, jobject process, jint mode, jbyteArr
     // Here we only handle the "open" command
     if (strcmp(basename(pProg), "open")) {
         (*env)->ReleaseByteArrayElements(env, prog, (jbyte *)pProg, 0);
-        return orig_ProcessImpl_forkAndExec(env, process, mode, helperpath, prog, argBlock, argc, envBlock, envc, dir, std_fds, jboolean redirectErrorStream);
+        return orig_ProcessImpl_forkAndExec(env, process, mode, helperpath, prog, argBlock, argc, envBlock, envc, dir, std_fds, redirectErrorStream);
     }
 
     char *path = (char *)((*env)->GetByteArrayElements(env, argBlock, NULL));
@@ -367,7 +367,7 @@ GUARDED_INVOKE(FramebufferSize, (void *window, int w, int h), (window, w, h))
 GUARDED_INVOKE(Key, (void *window, int key, int scancode, int action, int mods), (window, key, scancode, action, mods))
 GUARDED_INVOKE(MouseButton, (void *window, int button, int action, int mods), (window, button, action, mods))
 GUARDED_INVOKE(Scroll, (void *window, double xoff, double yoff), (window, xoff, yoff))
-GUARDED_INVOKE(WindowFocus, (void *window, int focused, int iconified), (window, focused))
+GUARDED_INVOKE(WindowFocus, (void *window, int focused), (window, focused))
 GUARDED_INVOKE(WindowIconify, (void *window, int iconified), (window, iconified))
 GUARDED_INVOKE(WindowPos, (void *window, int x, int y), (window, x, y))
 GUARDED_INVOKE(WindowSize, (void *window, int w, int h), (window, w, h))
