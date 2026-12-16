@@ -56,8 +56,8 @@
 #define RENDERER_NAME_METAL "metal"
 // Metal (macOS port): same single host CAMetalLayer as RENDERER_NAME_METAL,
 // but reserved for mods ported from macOS (AppKit/NSWindow-style host code).
-// Keeping it separate means a future iOS-only API shim can be enabled here
-// without changing the plain "metal" renderer used by native iOS mods.
+// Keeping it separate from the native iOS shim avoids loading the
+// plain "metal" renderer used by native iOS mods.
 #define RENDERER_NAME_METAL_MACOS "metal_macos"
 
 #define SPECIALBTN_KEYBOARD -1
@@ -153,12 +153,12 @@ BOOL JIT26ExecPreflight(void);
 // 0xF000000 (240 MB), but JDK 25 rounds it up by one 16 KB page —
 // ReservedCodeCacheSize = 251674624 = 0xF004000 (hs_err_pid9437) — and a
 // 240 MB offer is refused there; libjvm then falls back to a fresh _M mapping
-// in the non-executable 0x7000_0000_0000 band and SIGBUSes in
+// in the non-executable 0x7000_0000_0000 band and SIGBUSes on
 // StubRoutines::call_stub. 244 MB keeps a 4 MB margin over every bundled
 // runtime's request while staying easy to place low + cheap to bless.
 #define JIT26_MIRROR_REGION_SIZE (0xf000000u + 0x400000u)
 // Big mirror preflight: reserve + prove a full-size executable region
-// and offer it to the script (brk cmd 5) so libjvm serves it for its own
+// and offer it to the script (brk cmd 5) so libjvm serves for its own
 // CodeCache request. Returns YES with *outAddr set when a region was
 // blessed and proven executable. See jit_vm_remap_hook.m for the strategies.
 BOOL JIT26MirrorRegionPreflight(size_t size, void **outAddr);
@@ -187,7 +187,7 @@ void PLPrepareContainerDylib(const char *path);
 UIViewController* currentVC();
 void openLink(UIViewController* sender, NSURL* link);
 
-NSString* localize(NSString* key, NSString* comment);
+NSString* localize(NSString* key, NSString *comment);
 NSMutableDictionary* parseJSONFromFile(NSString *path);
 NSError* saveJSONToFile(NSDictionary *dict, NSString *path);
 void customNSLog(const char *file, int lineNumber, const char *functionName, NSString *format, ...);
@@ -201,8 +201,8 @@ NSString* amethyst_hidden_dir(NSString* subpath);
 // Control maps live in the VISIBLE POJAV_HOME/controlmap folder (not inside
 // the hidden .amethyst folder) so users can browse to it with the Files app
 // and copy their own control layouts in. Returns
-// POJAV_HOME/controlmap[/subpath]; use the dir variant when subpath is a
-// folder (it creates the directory on demand).
+// POJAV_HOME/controlmap[/subpath]; use the dir variant when subpath is a folder
+// (it creates the directory on demand).
 NSString* amethyst_control_path(NSString* subpath);
 NSString* amethyst_control_dir(NSString* subpath);
 // One-time migration of legacy root-level items (accounts, cursors, caches,
@@ -233,12 +233,17 @@ void closeGLFWWindow();
 void callback_LauncherViewController_installMinecraft();
 void callback_SurfaceViewController_launchMinecraft(int width, int height);
 int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y);
+// Developer overlay (debug.show_hotbar_zone): the hotbar tap zone as a
+// rectangle in game-surface points - the exact space the touch handlers
+// report, so drawing it there shows where the invisible collision sits.
+// CGRectZero while the geometry is unavailable (sizes not reported yet).
+CGRect callback_SurfaceViewController_touchHotbarZoneRect(void);
 
 // True when the FidelityFX agent will actually upscale the game's Vulkan
 // swapchain: the launcher setting, MC 26.x, and a RenderPearl Vulkan backend
 // (the MoltenVK renderer or forced Vulkan). The launcher then renders the
-// game into a drawable with the physical screen size: the agent forces the
-// swapchain to the drawable size, so the upscaled frame reaches the screen at
+// game into a drawable with the physical screen size: the agent forces
+// the swapchain to the drawable size, so the upscaled frame reaches the screen at
 // the native resolution instead of being magnified by iOS. Every other
 // backend draws into a drawable at the game framebuffer size
 // (screenScale x resolution) so iOS stretches only the render, not the
