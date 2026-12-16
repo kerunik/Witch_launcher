@@ -417,6 +417,7 @@ egl_bridge.m
    ../UI/Screens/Shader/ShaderListViewController.m
    ../UI/Screens/Server/ServerListViewController.m
    ../UI/Screens/Settings/SettingsViewController.m
+   ../UI/Screens/Settings/SettingsViewController+HotbarOffset.m
    ../UI/Screens/Settings/StorageManagerViewController.m
    ../UI/Screens/Settings/CreditsService.m
     ../UI/Screens/Settings/CursorSettingsViewController.m
