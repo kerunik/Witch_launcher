@@ -325,6 +325,7 @@ add_executable(Witch
   SurfaceViewController+LogView.m
   SurfaceViewController+Navigation.m
   SurfaceViewController+Widget.m
+  SurfaceViewController+HotbarDebug.m
   TrackedTextField.m
   system_monitor.m
 egl_bridge.m
@@ -418,6 +419,7 @@ egl_bridge.m
    ../UI/Screens/Server/ServerListViewController.m
    ../UI/Screens/Settings/SettingsViewController.m
    ../UI/Screens/Settings/SettingsViewController+HotbarOffset.m
+   ../UI/Screens/Settings/SettingsViewController+HotbarZoneDebug.m
    ../UI/Screens/Settings/StorageManagerViewController.m
    ../UI/Screens/Settings/CreditsService.m
     ../UI/Screens/Settings/CursorSettingsViewController.m

@@ -280,6 +280,9 @@
             @"debug_hide_home_indicator": @NO,
             @"debug_ipad_ui": @(realUIIdiom == UIUserInterfaceIdiomPad),
             @"debug_auto_correction": @YES,
+            // Developer overlay: draws the invisible hotbar tap zone (inventory
+            // collision) on the game surface so the user can verify its position.
+            @"show_hotbar_zone": @NO,
             @"debug_render_log": @(WitchFeatureDefaultEnabled(@"logs")),
             @"mem_sample_log": @(WitchFeatureDefaultEnabled(@"logs")),
             @"debug_server_enabled": @NO,
