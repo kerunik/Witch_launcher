@@ -636,15 +636,32 @@ static long long aasdl_optionsStamp(void) {
          ^ (mtime ? (long long)(mtime.timeIntervalSince1970 * 1000.0) << 20 : 0LL);
 }
 
-int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
-    if (isGrabbing == JNI_FALSE) {
-        return -1;
-    }
+/* Shared hotbar-zone geometry for the hit test below and the developer
+ * overlay (debug.show_hotbar_zone). Derived from the live framebuffer and
+ * options.txt exactly like the #9 hit test; returns NO while the game has
+ * not reported usable sizes yet. */
+typedef struct {
+    int framebufferWidth, framebufferHeight;
+    CGFloat surfaceW, surfaceH;
+    int scale;
+    int guiWidth, guiHeight;
+    int barX, barY;          /* zone top-left corner, GUI units */
+    CGFloat offsetPoints;    /* slider value, screen points */
+} hotbar_zone_geom_t;
 
+/* MC 26.x lays the inventory hotbar out with a 2 GUI px bottom inset: the
+ * bar's zero point sits 2 px above the screen bottom edge, not at 0
+ * (surfaced by HUD-shifting mods like Raised, which re-anchor the HUD and
+ * reveal the true origin). Baking it into the base keeps the offset slider
+ * - which shifts the zone further up for Raised's own offset - measuring
+ * from the real bar position instead of double-counting the inset. */
+#define HOTBAR_ZONE_BASE_GUI_OFFSET 2
+
+static BOOL hotbar_zone_geometry(hotbar_zone_geom_t *out) {
     /* The framebuffer the game renders (and lays its HUD out) into. */
     int framebufferWidth = windowWidth > 0 ? windowWidth : (int)lroundf(physicalWidth * resolutionScale);
     int framebufferHeight = windowHeight > 0 ? windowHeight : (int)lroundf(physicalHeight * resolutionScale);
-    if (framebufferWidth <= 0 || framebufferHeight <= 0) return -1;
+    if (framebufferWidth <= 0 || framebufferHeight <= 0) return NO;
 
     /* The touch x/y arrive in surface-view points, so the mapping below needs
      * that same size. aasdl_winW/H are written only by the patched SDL3 UIKit
@@ -661,12 +678,12 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
     CGFloat surfaceH = (CGFloat)aasdl_winH;
     if (surfaceW <= 0.0 || surfaceH <= 0.0) {
         GameSurfaceView *gameSurface = [SurfaceViewController surface];
-        if (gameSurface == nil) return -1;
+        if (gameSurface == nil) return NO;
         CGSize surfaceBounds = gameSurface.bounds.size;
         surfaceW = surfaceBounds.width;
         surfaceH = surfaceBounds.height;
     }
-    if (surfaceW <= 0.0 || surfaceH <= 0.0) return -1;
+    if (surfaceW <= 0.0 || surfaceH <= 0.0) return NO;
 
     /* #9: the shared guiScale global is written by paths whose values age
      * differently - CallbackBridge_nativeSendScreenSize (live framebuffer,
@@ -687,7 +704,7 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
         if (derived > 0) hotbarHitScale = derived;
     }
     int hitScale = hotbarHitScale > 0 ? hotbarHitScale : guiScale;
-    if (hitScale <= 0) return -1;
+    if (hitScale <= 0) return NO;
 
     /* Match MC 26.3's Window.setGuiScale: guiScaled = ceil(fb / scale). Integer
      * division truncates and shifts the whole bar left by up to 1 gui pixel
@@ -696,14 +713,6 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
      * the (smaller) render target, so the same factor has to be used here. */
     int guiWidth = aasdl_guiWidthScaled(framebufferWidth, hitScale);
     int guiHeight = aasdl_guiWidthScaled(framebufferHeight, hitScale);
-
-    /* Touch position -> GUI units. */
-    CGFloat guiX = x * ((CGFloat)framebufferWidth / ((CGFloat)hitScale * surfaceW));
-    CGFloat guiY = y * ((CGFloat)framebufferHeight / ((CGFloat)hitScale * surfaceH));
-
-    /* Vanilla's integer GUI coordinates: the hotbar starts at guiWidth / 2 -
-     * 91 and sits on the bottom edge. */
-    int barX = guiWidth / 2 - 91;
 
     /* control.hotbar_touch_offset raises the invisible hit zone by N screen
      * points (Settings -> Controls). Mods that move the hotbar up - and the
@@ -714,8 +723,43 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
      * on the slider equals N pt of on-screen shift. */
     CGFloat offsetPoints = getPrefFloat(@"control.hotbar_touch_offset");
     CGFloat offsetGui = offsetPoints * ((CGFloat)framebufferHeight / ((CGFloat)hitScale * surfaceH));
-    int barY = guiHeight - 22 - (int)lroundf(offsetGui);
+    int barY = guiHeight - 22 - HOTBAR_ZONE_BASE_GUI_OFFSET - (int)lroundf(offsetGui);
     if (barY < 0) barY = 0;
+
+    /* Vanilla's integer GUI coordinates: the hotbar starts at guiWidth / 2 -
+     * 91 and sits on the bottom edge (raised by the base inset + slider). */
+    out->framebufferWidth = framebufferWidth;
+    out->framebufferHeight = framebufferHeight;
+    out->surfaceW = surfaceW;
+    out->surfaceH = surfaceH;
+    out->scale = hitScale;
+    out->guiWidth = guiWidth;
+    out->guiHeight = guiHeight;
+    out->barX = guiWidth / 2 - 91;
+    out->barY = barY;
+    out->offsetPoints = offsetPoints;
+    return YES;
+}
+
+int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
+    if (isGrabbing == JNI_FALSE) {
+        return -1;
+    }
+
+    hotbar_zone_geom_t geom;
+    if (!hotbar_zone_geometry(&geom)) return -1;
+    int framebufferWidth = geom.framebufferWidth;
+    int framebufferHeight = geom.framebufferHeight;
+    CGFloat surfaceW = geom.surfaceW;
+    CGFloat surfaceH = geom.surfaceH;
+    int hitScale = geom.scale;
+    int barX = geom.barX;
+    int barY = geom.barY;
+    CGFloat offsetPoints = geom.offsetPoints;
+
+    /* Touch position -> GUI units. */
+    CGFloat guiX = x * ((CGFloat)framebufferWidth / ((CGFloat)hitScale * surfaceW));
+    CGFloat guiY = y * ((CGFloat)framebufferHeight / ((CGFloat)hitScale * surfaceH));
 
     /* Rate-limited diagnostics for the "hotbar works sometimes" reports:
      * every touch that lands on or near the bar (hit or miss) prints the
@@ -751,6 +795,21 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
     if (index > 8) index = 8;
     int slot = hotbarKeys[index];
     return slot;
+}
+
+/* Developer overlay helper (debug.show_hotbar_zone): the hotbar tap zone as
+ * a rectangle in game-surface points - the same space the touch handlers
+ * report, so drawing it there shows exactly where the invisible collision
+ * sits right now (base 2 GUI px inset + slider offset included). CGRectZero
+ * while the geometry is unavailable. Deliberately independent of the grab
+ * state: the overlay decides when to draw. */
+CGRect callback_SurfaceViewController_touchHotbarZoneRect(void) {
+    hotbar_zone_geom_t geom;
+    if (!hotbar_zone_geometry(&geom)) return CGRectZero;
+    CGFloat ptsPerGuiX = ((CGFloat)geom.scale * geom.surfaceW) / (CGFloat)geom.framebufferWidth;
+    CGFloat ptsPerGuiY = ((CGFloat)geom.scale * geom.surfaceH) / (CGFloat)geom.framebufferHeight;
+    return CGRectMake(geom.barX * ptsPerGuiX, geom.barY * ptsPerGuiY,
+                      182.0 * ptsPerGuiX, 22.0 * ptsPerGuiY);
 }
 
 JNIEXPORT void JNICALL Java_net_kdt_pojavlaunch_uikit_UIKit_updateMCGuiScale(JNIEnv* env, jclass clazz, jint scale) {
