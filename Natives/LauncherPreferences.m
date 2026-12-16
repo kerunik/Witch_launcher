@@ -63,6 +63,14 @@ BOOL getPrefBool(NSString *key) {
     return [getPrefObject(key) boolValue];
 }
 float getPrefFloat(NSString *key) {
+    // #8: 0 is the legitimate default of the hotbar tap-zone offset slider,
+    // but the settings slider replaces any zero read with the midpoint of
+    // its range. Report a sub-pixel 0.01pt instead so the slider shows
+    // "0pt" while the hit test (which rounds to GUI units) stays put.
+    if ([key isEqualToString:@"control.hotbar_touch_offset"]) {
+        float value = [getPrefObject(key) floatValue];
+        return value == 0.0f ? 0.01f : value;
+    }
     return [getPrefObject(key) floatValue];
 }
 NSInteger getPrefInt(NSString *key) {
