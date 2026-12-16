@@ -155,8 +155,8 @@ set_target_properties(ltw PROPERTIES
 target_compile_definitions(ltw PRIVATE
   _LIB NOMINMAX _USE_MATH_DEFINES __STDC_NO_THREADS__
   __STDC_LIMIT_MACROS __STDC_FORMAT_MACROS __STDC_CONSTANT_MACROS
-  UTL_ARCH_LITTLE_ENDIAN UNIX
   HAVE_OPENGL HAVE_OPENGL_ES_1 HAVE_OPENGL_ES_2
+  HAVE_TIMESPEC_GET HAVE_STRUCT_TIMESPEC
 )
 
 # AFNetworking
@@ -167,11 +167,10 @@ add_library(AFNetworking SHARED
   external/AFNetworking/AFNetworking/AFURLSessionManager.m
   external/AFNetworking/AFNetworking/AFNetworkReachabilityManager.m
   external/AFNetworking/AFNetworking/AFURLResponseSerialization.m
-  external/AFNetworking/UIKit+AFNetworking/AFNetworkActivityIndicatorManager.m
-  external/AFNetworking/UIKit+AFNetworking/AFAutoPurgingImageCache.m
-  external/AFNetworking/UIKit+AFNetworking/AFImageDownloader.m
-  external/AFNetworking/UIKit+AFNetworking/UIButton+AFNetworking.m
-  external/AFNetworking/UIKit+AFNetworking/UIImageView+AFNetworking.m
+  external/AFNetworking/AFNetworking/UIKit+AFNetworking/AFNetworkActivityIndicatorManager.m
+  external/AFNetworking/AFNetworking/AFImageDownloader.m
+  external/AFNetworking/AFNetworking/UIKit+AFNetworking/UIButton+AFNetworking.m
+  external/AFNetworking/AFNetworking/UIImageView+AFNetworking.m
 )
 target_link_libraries(AFNetworking
   "-framework CoreGraphics"
@@ -417,6 +416,7 @@ egl_bridge.m
    ../UI/Screens/Shader/ShaderListViewController.m
    ../UI/Screens/Server/ServerListViewController.m
    ../UI/Screens/Settings/SettingsViewController.m
+   ../UI/Screens/Settings/SettingsViewController+HotbarOffset.m
    ../UI/Screens/Settings/StorageManagerViewController.m
    ../UI/Screens/Settings/CreditsService.m
     ../UI/Screens/Settings/CursorSettingsViewController.m
@@ -483,7 +483,6 @@ target_include_directories(Witch PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/upscaler
   ${CMAKE_CURRENT_LIST_DIR}/external/FidelityFX-SDK/sdk/include
   ${CMAKE_CURRENT_LIST_DIR}/external/FidelityFX-SDK/sdk/src/components/fsr3upscaler
-  ${CMAKE_CURRENT_LIST_DIR}/external/FidelityFX-SDK/sdk/src/components/opticalflow
   ${FFX_VULKAN_HEADERS_INCLUDE}
 )
 
