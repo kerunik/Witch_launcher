@@ -78,7 +78,7 @@ void aac_requestMicrophonePermission(void) {
 BOOL aac_isCapturing(void) {
     void *handle = aac_library();
     BOOL (*capturing)(void) = handle
-        ? (BOOL (*)(void))dlsym(handle, "aac_isCapturing") : NULL;
+        ? (BOOL (*)(void))dlsym(handle, "aac_isCapturing") : NO;
     return capturing ? capturing() : NO;
 }
 
@@ -553,8 +553,8 @@ static GameSurfaceView* pojavWindow;
     [session setCategory:category withOptions:options error:&sessionError];
 
     if(wantMic) {
-        [session setPreferredSampleRate:48000.0 error:&sessionError];
-        [session setPreferredIOBufferDuration:0.005 error:&sessionError];
+        [session setPreferredSampleRate:48000.0 error:nil];
+        [session setPreferredIOBufferDuration:0.005 error:nil];
     }
 
     [session setActive:YES error:&sessionError];
@@ -581,11 +581,11 @@ static GameSurfaceView* pojavWindow;
         }
     }
 
-    if (!builtInMic || builtInMic.dataSources.count == 0) {
+    if (!builtInMic || !builtInMic.dataSources.count) {
         NSLog(@"[MicSource] No built-in mic or no data sources available");
         return;
     }
-
+    
     NSString *source = getPrefObject(@"video.microphone_source");
     NSArray<NSString *> *preferredOrder = nil;
     if (!source || [source isEqualToString:@"auto"]) {
@@ -1065,6 +1065,25 @@ static GameSurfaceView* pojavWindow;
     return touch == nil || touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled;
 }
 
+/* True when the touch's hit-tested view lives under the control layout: the
+ * finger is on an on-screen button, not on the game surface. Button fingers
+ * must never own the camera or capture the hotbar zone: their natural
+ * wobble would otherwise drive ACTION_MOVE_MOTION camera deltas for as long
+ * as the button is held (the "cursor convulsions while pressing buttons"
+ * report), and a press on a button that happens to overlap the hotbar strip
+ * would also select a hotbar slot on top of the button's own action.
+ * ControlLayout::hitTest returns nil outside its buttons, so surface
+ * touches always resolve to the touch view subtree, never to ctrlView. */
+- (BOOL)witch_touchStartedOnControls:(UITouch *)touch {
+    UIView *view = touch.view;
+    if (view == nil) return NO;
+    for (UIView *v = view; v != nil; v = v.superview) {
+        if (v == self.ctrlView) return YES;
+        if (v == self.touchView || v == self.rootView) return NO;
+    }
+    return NO;
+}
+
 - (void)sendTouchPoint:(CGPoint)location withEvent:(int)event
 {
     CGFloat screenScale = self.screenScale;
@@ -1137,19 +1156,33 @@ static GameSurfaceView* pojavWindow;
 
     // TouchController integration
     if (event == ACTION_DOWN) {
-        // UIKit can drop the matching touchesEnded during a frame stall, which
-        // would leave this touch's pointer held down in the mod forever. The
-        // system may also reuse the same UITouch object for a later sequence,
-        // so before assigning a fresh index, release any leftover pointer that
-        // is still mapped to this exact key. onTouchUp is a no-op if the mod
-        // already released it, so this is always safe.
         NSNumber* existingTouchIndex = [touchControllerIndexMap objectForKey:touchEvent];
+        BOOL needNewPointer = YES;
         if (existingTouchIndex != nil) {
-            touchcontroller_onTouchUp([existingTouchIndex intValue]);
+            if (touchEvent.phase == UITouchPhaseEnded || touchEvent.phase == UITouchPhaseCancelled) {
+                // UIKit can drop the matching touchesEnded during a frame
+                // stall, which would leave this touch's pointer held down in
+                // the mod forever. The system may also reuse the same UITouch
+                // object for a later sequence, so before assigning a fresh
+                // index, release any leftover pointer that is still mapped to
+                // this exact key. onTouchUp is a no-op if the mod already
+                // released it, so this is always safe.
+                touchcontroller_onTouchUp([existingTouchIndex intValue]);
+                [touchControllerIndexMap removeObjectForKey:touchEvent];
+            } else {
+                // Promotion takeover (touchesMoved re-sends ACTION_DOWN for a
+                // live touch that already owns a mod pointer): keep the
+                // pointer. Removing + re-adding it would restart the held mod
+                // button the finger is resting on (the "button sticks" feel);
+                // this Down only re-baselines the camera cursor.
+                needNewPointer = NO;
+            }
         }
-        int index = touchcontroller_onTouchDown(normX, normY);
-        if (index >= 0) {
-            [touchControllerIndexMap setObject:@(index) forKey:touchEvent];
+        if (needNewPointer) {
+            int index = touchcontroller_onTouchDown(normX, normY);
+            if (index >= 0) {
+                [touchControllerIndexMap setObject:@(index) forKey:touchEvent];
+            }
         }
     } else if (event == ACTION_MOVE || event == ACTION_MOVE_MOTION) {
         NSNumber* indexObj = [touchControllerIndexMap objectForKey:touchEvent];
@@ -1701,13 +1734,13 @@ static NSTimer* staleTouchSweepTimer = nil;
     [super touchesBegan:touches withEvent:event];
     [self ensureTouchControllerSweepTimer];
     [self sendTouchControllerStaleUps];
-    int i = 0;
     for (UITouch *touch in touches) {
         if (touch.type == UITouchTypeIndirectPointer) {
             continue; // handle this in a different place
         }
+        BOOL onControls = [self witch_touchStartedOnControls:touch];
         CGPoint locationInView = [touch locationInView:self.surfaceView];
-        int hotbarSlot = self.enableHotbarGestures ?
+        int hotbarSlot = (!onControls && self.enableHotbarGestures) ?
             callback_SurfaceViewController_touchHotbar(locationInView.x, locationInView.y) : -1;
         /* Re-arm the hotbar gesture only while no hotbar touch is active.
          * Recomputing currentHotbarSlot for every new touch clobbered the
@@ -1721,11 +1754,16 @@ static NSTimer* staleTouchSweepTimer = nil;
                 self.hotbarTouch = touch;
             }
         }
-        if ([self isTouchInactive:self.primaryTouch] && hotbarSlot == -1) {
+        /* Only a game-surface finger can own the camera (see
+         * witch_touchStartedOnControls). This also un-breaks
+         * hold-a-button-and-look: previously the first button finger took the
+         * primaryTouch slot and the look finger's moves were dropped until
+         * the button finger ended. Every touch of the batch is processed so
+         * two thumbs landing together both reach the mod. */
+        if ([self isTouchInactive:self.primaryTouch] && hotbarSlot == -1 && !onControls) {
             self.primaryTouch = touch;
         }
         [self sendTouchEvent:touch withUIEvent:event withEvent:ACTION_DOWN];
-        break;
     }
 }
 
@@ -1743,7 +1781,15 @@ static NSTimer* staleTouchSweepTimer = nil;
             }
             continue; // handle this in a different place
         }
-        if (self.hotbarTouch != touch && [self isTouchInactive:self.primaryTouch]) {
+        /* Only a game-surface finger may take over the camera: a finger
+         * resting on a control button (or owning the hotbar zone) keeps its
+         * own job. Promoting a button finger re-baselined the camera onto it,
+         * so every wobble while the button was held fed ACTION_MOVE_MOTION
+         * camera deltas - the "cursor convulsions while pressing buttons"
+         * report - and the takeover Down restarted the mod pointer of the
+         * held button. */
+        if (self.hotbarTouch != touch && ![self witch_touchStartedOnControls:touch] &&
+            [self isTouchInactive:self.primaryTouch]) {
             // Replace the inactive touch with the current active touch
             self.primaryTouch = touch;
             [self sendTouchEvent:touch withUIEvent:event withEvent:ACTION_DOWN];
