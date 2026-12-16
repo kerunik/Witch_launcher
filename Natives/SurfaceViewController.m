@@ -78,7 +78,7 @@ void aac_requestMicrophonePermission(void) {
 BOOL aac_isCapturing(void) {
     void *handle = aac_library();
     BOOL (*capturing)(void) = handle
-        ? (BOOL (*)(void))dlsym(handle, "aac_isCapturing") : NO;
+        ? (BOOL (*)(void))dlsym(handle, "aac_isCapturing") : NULL;
     return capturing ? capturing() : NO;
 }
 
@@ -553,8 +553,8 @@ static GameSurfaceView* pojavWindow;
     [session setCategory:category withOptions:options error:&sessionError];
 
     if(wantMic) {
-        [session setPreferredSampleRate:48000.0 error:nil];
-        [session setPreferredIOBufferDuration:0.005 error:nil];
+        [session setPreferredSampleRate:48000.0 error:&sessionError];
+        [session setPreferredIOBufferDuration:0.005 error:&sessionError];
     }
 
     [session setActive:YES error:&sessionError];
@@ -581,11 +581,11 @@ static GameSurfaceView* pojavWindow;
         }
     }
 
-    if (!builtInMic || !builtInMic.dataSources.count) {
+    if (!builtInMic || builtInMic.dataSources.count == 0) {
         NSLog(@"[MicSource] No built-in mic or no data sources available");
         return;
     }
-    
+
     NSString *source = getPrefObject(@"video.microphone_source");
     NSArray<NSString *> *preferredOrder = nil;
     if (!source || [source isEqualToString:@"auto"]) {
