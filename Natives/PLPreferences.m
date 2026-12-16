@@ -92,6 +92,11 @@
             @"keyboard_input_mode": @"auto",
             @"disable_haptics": @NO,
             @"slideable_hotbar": @YES,
+            // #8: how far the invisible hotbar tap zone is raised, in screen
+            // points (Settings -> Controls). input_bridge_v3.m reads it on
+            // every hotbar touch, so the key must exist here: without a
+            // default the getter logs a missing-preference line per tap.
+            @"hotbar_touch_offset": @(0),
             @"press_duration": @(400),
             @"button_scale": @(100),
             @"mouse_scale": @(100),
