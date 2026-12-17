@@ -130,7 +130,7 @@ void setSafeArea(CGSize screenSize, CGRect frame) {
             frame.origin.y,
             frame.origin.x,
             screenSize.height - CGRectGetMaxY(frame),
-            frame.origin.x);
+            screenSize.width - CGRectGetMaxX(frame));
     }
     setPrefObject(@"control.control_safe_area", NSStringFromUIEdgeInsets(safeArea));
 }
@@ -155,11 +155,15 @@ NSString* getSelectedJavaHome(NSString* defaultJRETag, int minVersion) {
     if (minVersion > selectedVer.intValue) {
         NSArray *sortedVersions = [pref.allKeys valueForKeyPath:@"self.integerValue"];
         sortedVersions = [sortedVersions sortedArrayUsingSelector:@selector(compare:)];
-        for (NSString *key in sortedVersions) {
-            if (key.intValue >= minVersion) {
-                selectedVer = key;
+        for (NSNumber *version in sortedVersions) {
+            if (version.intValue >= minVersion) {
+                selectedVer = version.stringValue;
                 break;
             }
+        }
+        if (!selectedVer) {
+            NSLog(@"Error: requested Java >= %d was not installed!", minVersion);
+            return nil;
         }
     }
 
@@ -170,11 +174,12 @@ NSString* getSelectedJavaHome(NSString* defaultJRETag, int minVersion) {
         selectedDir = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("POJAV_HOME"), selectedDir];
     }
 
-    if (![NSFileManager.defaultManager fileExistsAtPath:selectedDir]) {
-        NSLog(@"Error: requested Java >= %d was not installed!", minVersion);
+    if ([NSFileManager.defaultManager fileExistsAtPath:selectedDir]) {
+        return selectedDir;
+    } else {
+        NSLog(@"Error: selected runtime for %@ does not exist: %@", defaultJRETag, selectedDir);
+        return nil;
     }
-
-    return selectedDir;
 }
 
 #pragma mark Renderer
@@ -262,7 +267,7 @@ NSArray* getLwjglVersions(BOOL containsDefault) {
         @"3.4.1"
     ].mutableCopy;
     if (containsDefault) {
-        [array insertObject:@"(auto)" atIndex:0];
+        [array insertObject:@"(default)" atIndex:0];
     }
 
     return array;
@@ -274,6 +279,6 @@ NSArray* getLwjglVersionsWithAuto(void) {
         @"3.3.3",
         @"3.3.6",
         @"3.4.1"
-    ];
+    ].mutableCopy;
     return array;
 }

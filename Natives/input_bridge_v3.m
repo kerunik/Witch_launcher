@@ -333,7 +333,7 @@ static bool closure_is_executable(void *func) {
     if (info.protection & VM_PROT_EXECUTE) return true;
 
     mach_vm_address_t page = (mach_vm_address_t)func & ~(mach_vm_address_t)(PAGE_SIZE - 1);
-    kr = vm_protect(mach_task_self(), page, PAGE_SIZE, TRUE, VM_PROT_READ | PROT_EXEC);
+    kr = vm_protect(mach_task_self(), page, PAGE_SIZE, TRUE, VM_PROT_READ | VM_PROT_EXECUTE);
     if (kr == KERN_SUCCESS) {
         kr = vm_protect(mach_task_self(), page, PAGE_SIZE, FALSE, VM_PROT_READ | VM_PROT_EXECUTE);
         if (kr == KERN_SUCCESS) {
@@ -494,7 +494,7 @@ Java_org_lwjgl_glfw_GLFW_glfwSetCursorPos(JNIEnv *env, jclass clazz, jlong windo
 // Cursor type switching: called from Java when glfwSetCursor or glfwCreateStandardCursor is invoked.
 // shape is the GLFW cursor shape constant (e.g. GLFW_ARROW_CURSOR = 0x36001).
 JNIEXPORT void JNICALL
-Java_org_lwjgl_glfw_GLFW_nativeSetCursorType(JNIEnv* env, jclass clazz, jint shape) {
+Java_org_lwjgl_glfw_GLFW_nativeSetCursorType(JNIEnv *env, jclass clazz, jint shape) {
     currentCursorShape = shape;
     int capturedShape = shape;
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -1453,17 +1453,14 @@ static void aasdl_pushTextInput(uint32_t codepoint) {
     } else if (codepoint < 0x10000) {
         utf8[0] = (char) (0xE0 | (codepoint >> 12));
         utf8[1] = (char) (0x80 | ((codepoint >> 6) & 0x3F));
-        utf8[2] = 0;
-    } else {
-        utf8[0] = (char) (0xF0 | (codepoint >> 18));
-        utf8[1] = (char) (0x80 | ((codepoint >> 12) & 0x3F));
-        utf8[2] = (char) (0x80 | ((codepoint >> 6) & 0x3F));
+        utf8[2] = (char) (0x80 | (codepoint & 0x3F));
         utf8[3] = 0;
     } else {
         utf8[0] = (char) (0xF0 | (codepoint >> 18));
         utf8[1] = (char) (0x80 | ((codepoint >> 12) & 0x3F));
         utf8[2] = (char) (0x80 | ((codepoint >> 6) & 0x3F));
-        utf8[3] = 0;
+        utf8[3] = (char) (0x80 | (codepoint & 0x3F));
+        utf8[4] = 0;
     }
     t->type = 0x303; /* SDL_EVENT_TEXT_INPUT (was 0x302 TEXT_EDITING: chat text never committed) */
     t->windowID = aasdl_windowID();
@@ -1619,7 +1616,7 @@ BOOL CallbackBridge_nativeSendCharMods(jchar codepoint, int mods) {
             if (GLFW_invoke_CharMods) {
                 safeInvokeCharMods((void*) showingWindow, codepoint, mods);
             } else {
-                safeInvokeChar((void*) showingWindow, codepoint);
+                safeInvokeChar((void*) showingWindow, (unsigned int) codepoint);
             }
         }
         return YES;
