@@ -4,9 +4,9 @@
  * debug.show_hotbar_zone (Settings -> Developer): draws the invisible hotbar
  * tap zone (callback_SurfaceViewController_touchHotbarZoneRect, input_bridge_v3.m)
  * on top of the game surface so the user can see exactly where the invisible
- * inventory collision sits right now - base 2 GUI px inset, the offset slider
- * from Settings -> Controls, the derived GUI scale and the live surface sizes
- * are all already baked into the rect.
+ * inventory collision sits right now - the offset slider from Settings ->
+ * Controls, the derived GUI scale and the live surface sizes are all already
+ * baked into the rect.
  *
  * The overlay is a self-contained UIView attached to the game's touch view:
  * a low-rate CADisplayLink re-reads the preference and recomputes the frame

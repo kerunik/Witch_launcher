@@ -3,7 +3,7 @@
 #import <objc/runtime.h>
 
 // #8: the invisible hotbar tap-zone offset (control.hotbar_touch_offset,
-// 0..25 screen points, applied live by input_bridge_v3.m on every hotbar
+// 0..40 screen points, applied live by input_bridge_v3.m on every hotbar
 // touch) had input plumbing but no visible setting: the rows of the settings
 // screen are one huge literal inside SettingsViewController.m. Instead of
 // splicing a row into that 137 KB literal, this category swizzles
@@ -68,7 +68,7 @@
         if (alreadyInserted) return;
 
         // Temporary inline label: the localized keys for this row ship with
-        // the next translation pass, so mirror localize()'s own fallback —
+        // the next translation pass, so mirror localize()'s own fallback -
         // the forced launcher language, else the system language, else EN.
         NSString *lang = getPrefObject(@"launcher.language");
         if (![lang isKindOfClass:[NSString class]] || lang.length == 0 ||
@@ -85,7 +85,7 @@
             @"label": label,
             @"key": @"control.hotbar_touch_offset",
             @"min": @0,
-            @"max": @25,
+            @"max": @40,
             @"suffix": @"pt",
         } atIndex:anchor + 1];
 

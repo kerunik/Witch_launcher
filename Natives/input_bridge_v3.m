@@ -649,13 +649,16 @@ typedef struct {
     CGFloat offsetPoints;    /* slider value, screen points */
 } hotbar_zone_geom_t;
 
-/* MC 26.x lays the inventory hotbar out with a 2 GUI px bottom inset: the
- * bar's zero point sits 2 px above the screen bottom edge, not at 0
- * (surfaced by HUD-shifting mods like Raised, which re-anchor the HUD and
- * reveal the true origin). Baking it into the base keeps the offset slider
- * - which shifts the zone further up for Raised's own offset - measuring
- * from the real bar position instead of double-counting the inset. */
-#define HOTBAR_ZONE_BASE_GUI_OFFSET 2
+/* Vanilla pins the hotbar's bottom edge to the screen bottom: Gui renders
+ * the 182x22 bar sprite at screenHeight - 22, so the bar's zero point is 0,
+ * not 2. The old "2 GUI px bottom inset" baked here traced to Raised's
+ * factory config, which ships a vertical offset of 2 px for its Default
+ * group (Options.java: Groups.createGroup(0, 2, HOTBAR, ACTION_BAR)) -
+ * Translate applies exactly offset * position with no base of its own, so
+ * at Raised 0 the bar sits at the vanilla 0 and the inset only mis-measured
+ * everything. The zone baseline is the vanilla bottom edge (0); the offset
+ * slider alone measures the raise for HUD-shifting mods like Raised. */
+#define HOTBAR_ZONE_BASE_GUI_OFFSET 0
 
 static BOOL hotbar_zone_geometry(hotbar_zone_geom_t *out) {
     /* The framebuffer the game renders (and lays its HUD out) into. */
@@ -727,7 +730,7 @@ static BOOL hotbar_zone_geometry(hotbar_zone_geom_t *out) {
     if (barY < 0) barY = 0;
 
     /* Vanilla's integer GUI coordinates: the hotbar starts at guiWidth / 2 -
-     * 91 and sits on the bottom edge (raised by the base inset + slider). */
+     * 91 and sits on the bottom edge (raised by the offset slider only). */
     out->framebufferWidth = framebufferWidth;
     out->framebufferHeight = framebufferHeight;
     out->surfaceW = surfaceW;
@@ -800,9 +803,9 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
 /* Developer overlay helper (debug.show_hotbar_zone): the hotbar tap zone as
  * a rectangle in game-surface points - the same space the touch handlers
  * report, so drawing it there shows exactly where the invisible collision
- * sits right now (base 2 GUI px inset + slider offset included). CGRectZero
- * while the geometry is unavailable. Deliberately independent of the grab
- * state: the overlay decides when to draw. */
+ * sits right now (slider offset included). CGRectZero while the geometry is
+ * unavailable. Deliberately independent of the grab state: the overlay
+ * decides when to draw. */
 CGRect callback_SurfaceViewController_touchHotbarZoneRect(void) {
     hotbar_zone_geom_t geom;
     if (!hotbar_zone_geometry(&geom)) return CGRectZero;
