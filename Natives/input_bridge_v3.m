@@ -165,7 +165,7 @@ void hackFix18LWJGL(void *addr) {
     NSString *dylibPath = [NSString stringWithUTF8String:info.dli_fname];
     if (![dylibPath hasSuffix:@"liblwjgl.dylib"]) return;
     if(!mprotect(addr, PAGE_SIZE, PROT_READ | PROT_EXEC)) return;
-    // FIXME: For some reason the one page in liblwjgl.dylib is mapped as r-x/rwx (COW), and recent builds on iOS 18 switches it to r--/rw- causing codesign failure. Here we hack it to map anon page to get r-x back
+    // FIXME: For some reason the one page inside liblwjgl.dylib is mapped as r-x/rwx (COW), and recent builds on iOS 18 switches it to r--/rw- causing codesign failure. Here we hack it to map anon page to get r-x back
     char tempPage[PAGE_SIZE];
     memcpy(tempPage, addr, PAGE_SIZE);
     void *result = mmap(addr, PAGE_SIZE, PROT_READ | PROT_WRITE, MAP_FIXED | MAP_PRIVATE | MAP_ANON, -1, 0);
@@ -333,7 +333,7 @@ static bool closure_is_executable(void *func) {
     if (info.protection & VM_PROT_EXECUTE) return true;
 
     mach_vm_address_t page = (mach_vm_address_t)func & ~(mach_vm_address_t)(PAGE_SIZE - 1);
-    kr = vm_protect(mach_task_self(), page, PAGE_SIZE, TRUE, VM_PROT_READ | VM_PROT_EXECUTE);
+    kr = vm_protect(mach_task_self(), page, PAGE_SIZE, TRUE, VM_PROT_READ | PROT_EXEC);
     if (kr == KERN_SUCCESS) {
         kr = vm_protect(mach_task_self(), page, PAGE_SIZE, FALSE, VM_PROT_READ | VM_PROT_EXECUTE);
         if (kr == KERN_SUCCESS) {
@@ -494,7 +494,7 @@ Java_org_lwjgl_glfw_GLFW_glfwSetCursorPos(JNIEnv *env, jclass clazz, jlong windo
 // Cursor type switching: called from Java when glfwSetCursor or glfwCreateStandardCursor is invoked.
 // shape is the GLFW cursor shape constant (e.g. GLFW_ARROW_CURSOR = 0x36001).
 JNIEXPORT void JNICALL
-Java_org_lwjgl_glfw_GLFW_nativeSetCursorType(JNIEnv *env, jclass clazz, jint shape) {
+Java_org_lwjgl_glfw_GLFW_nativeSetCursorType(JNIEnv* env, jclass clazz, jint shape) {
     currentCursorShape = shape;
     int capturedShape = shape;
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -646,7 +646,7 @@ typedef struct {
     int scale;
     int guiWidth, guiHeight;
     int barX, barY;          /* zone top-left corner, GUI units */
-    CGFloat offsetPoints;    /* slider value, screen points */
+    CGFloat offsetPx;        /* slider value, GUI px */
 } hotbar_zone_geom_t;
 
 /* Vanilla pins the hotbar's bottom edge to the screen bottom: Gui renders
@@ -717,16 +717,19 @@ static BOOL hotbar_zone_geometry(hotbar_zone_geom_t *out) {
     int guiWidth = aasdl_guiWidthScaled(framebufferWidth, hitScale);
     int guiHeight = aasdl_guiWidthScaled(framebufferHeight, hitScale);
 
-    /* control.hotbar_touch_offset raises the invisible hit zone by N screen
-     * points (Settings -> Controls). Mods that move the hotbar up - and the
-     * iOS home-gesture strip that swallows taps along the bottom edge - leave
-     * the vanilla bottom zone misaligned with the rendered bar; shifting the
-     * zone by the same on-screen amount puts it back over the bar. The slider
-     * value converts to GUI units with the same factor as guiY above, so N pt
-     * on the slider equals N pt of on-screen shift. */
-    CGFloat offsetPoints = getPrefFloat(@"control.hotbar_touch_offset");
-    CGFloat offsetGui = offsetPoints * ((CGFloat)framebufferHeight / ((CGFloat)hitScale * surfaceH));
-    int barY = guiHeight - 22 - HOTBAR_ZONE_BASE_GUI_OFFSET - (int)lroundf(offsetGui);
+    /* control.hotbar_touch_offset raises the invisible hit zone by N GUI px
+     * (Settings -> Controls). Mods that move the hotbar up - and the iOS
+     * home-gesture strip that swallows taps along the bottom edge - leave the
+     * vanilla bottom zone misaligned with the rendered bar; shifting the zone
+     * by the same on-screen amount puts it back over the bar. The slider is
+     * denominated in Raised's own unit, scaled GUI pixels: N on the slider
+     * tracks a bar that Raised moved up by N px with no conversion at all.
+     * The old read treated the value as screen points and converted it with
+     * fbHeight / (scale * surfaceH) (~0.7-0.8 GUI px per pt on phones), so
+     * 25 on the slider raised the zone only ~18-20 GUI px and never met
+     * Raised 25. */
+    CGFloat offsetPx = getPrefFloat(@"control.hotbar_touch_offset");
+    int barY = guiHeight - 22 - HOTBAR_ZONE_BASE_GUI_OFFSET - (int)lroundf(offsetPx);
     if (barY < 0) barY = 0;
 
     /* Vanilla's integer GUI coordinates: the hotbar starts at guiWidth / 2 -
@@ -740,7 +743,7 @@ static BOOL hotbar_zone_geometry(hotbar_zone_geom_t *out) {
     out->guiHeight = guiHeight;
     out->barX = guiWidth / 2 - 91;
     out->barY = barY;
-    out->offsetPoints = offsetPoints;
+    out->offsetPx = offsetPx;
     return YES;
 }
 
@@ -758,7 +761,7 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
     int hitScale = geom.scale;
     int barX = geom.barX;
     int barY = geom.barY;
-    CGFloat offsetPoints = geom.offsetPoints;
+    CGFloat offsetPx = geom.offsetPx;
 
     /* Touch position -> GUI units. */
     CGFloat guiX = x * ((CGFloat)framebufferWidth / ((CGFloat)hitScale * surfaceW));
@@ -776,9 +779,9 @@ int callback_SurfaceViewController_touchHotbar(CGFloat x, CGFloat y) {
                    guiY >= barY - 60.0 && guiY <= barY + 82.0;
     if (nearBar && nowSec - lastHotbarDiagSec > 0.2) {
         lastHotbarDiagSec = nowSec;
-        NSLog(@"[HotbarTouch] gui=(%.1f,%.1f) zone x=%d..%d y=%d..%d surf=%.0fx%.0f fb=%dx%d scale=%d offset=%.0fpt",
+        NSLog(@"[HotbarTouch] gui=(%.1f,%.1f) zone x=%d..%d y=%d..%d surf=%.0fx%.0f fb=%dx%d scale=%d offset=%.0fpx",
               guiX, guiY, barX, barX + 182, barY, barY + 22,
-              surfaceW, surfaceH, windowWidth, windowHeight, hitScale, offsetPoints);
+              surfaceW, surfaceH, windowWidth, windowHeight, hitScale, offsetPx);
     }
 
     if (guiY < barY) return -1;
@@ -1450,14 +1453,17 @@ static void aasdl_pushTextInput(uint32_t codepoint) {
     } else if (codepoint < 0x10000) {
         utf8[0] = (char) (0xE0 | (codepoint >> 12));
         utf8[1] = (char) (0x80 | ((codepoint >> 6) & 0x3F));
-        utf8[2] = (char) (0x80 | (codepoint & 0x3F));
+        utf8[2] = 0;
+    } else {
+        utf8[0] = (char) (0xF0 | (codepoint >> 18));
+        utf8[1] = (char) (0x80 | ((codepoint >> 12) & 0x3F));
+        utf8[2] = (char) (0x80 | ((codepoint >> 6) & 0x3F));
         utf8[3] = 0;
     } else {
         utf8[0] = (char) (0xF0 | (codepoint >> 18));
         utf8[1] = (char) (0x80 | ((codepoint >> 12) & 0x3F));
         utf8[2] = (char) (0x80 | ((codepoint >> 6) & 0x3F));
-        utf8[3] = (char) (0x80 | (codepoint & 0x3F));
-        utf8[4] = 0;
+        utf8[3] = 0;
     }
     t->type = 0x303; /* SDL_EVENT_TEXT_INPUT (was 0x302 TEXT_EDITING: chat text never committed) */
     t->windowID = aasdl_windowID();
@@ -1613,7 +1619,7 @@ BOOL CallbackBridge_nativeSendCharMods(jchar codepoint, int mods) {
             if (GLFW_invoke_CharMods) {
                 safeInvokeCharMods((void*) showingWindow, codepoint, mods);
             } else {
-                safeInvokeChar((void*) showingWindow, (unsigned int) codepoint);
+                safeInvokeChar((void*) showingWindow, codepoint);
             }
         }
         return YES;

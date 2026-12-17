@@ -3,14 +3,15 @@
 #import <objc/runtime.h>
 
 // #8: the invisible hotbar tap-zone offset (control.hotbar_touch_offset,
-// 0..40 screen points, applied live by input_bridge_v3.m on every hotbar
-// touch) had input plumbing but no visible setting: the rows of the settings
-// screen are one huge literal inside SettingsViewController.m. Instead of
-// splicing a row into that 137 KB literal, this category swizzles
-// -buildSections and inserts the slider into the "Touch & Buttons" group of
-// the Controls tab, right after the double-tap offhand switch. The row uses
-// the stock slider machinery (min/max/suffix, getPrefFloat-backed) so it
-// behaves exactly like the rows declared in the literal.
+// 0..40 GUI px - Raised's own unit, slider N tracks Raised N 1:1 - applied
+// live by input_bridge_v3.m on every hotbar touch) had input plumbing but
+// no visible setting: the rows of the settings screen are one huge literal
+// inside SettingsViewController.m. Instead of splicing a row into that
+// 137 KB literal, this category swizzles -buildSections and inserts the
+// slider into the "Touch & Buttons" group of the Controls tab, right after
+// the double-tap offhand switch. The row uses the stock slider machinery
+// (min/max/suffix, getPrefFloat-backed) so it behaves exactly like the rows
+// declared in the literal.
 
 // Redeclared so the category can reach the private sections property; its
 // storage, setter and reload paths all live in the main implementation.
@@ -86,7 +87,7 @@
             @"key": @"control.hotbar_touch_offset",
             @"min": @0,
             @"max": @40,
-            @"suffix": @"pt",
+            @"suffix": @"px",
         } atIndex:anchor + 1];
 
         NSMutableDictionary *newSection = [section mutableCopy];

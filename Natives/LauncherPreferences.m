@@ -65,8 +65,8 @@ BOOL getPrefBool(NSString *key) {
 float getPrefFloat(NSString *key) {
     // #8: 0 is the legitimate default of the hotbar tap-zone offset slider,
     // but the settings slider replaces any zero read with the midpoint of
-    // its range. Report a sub-pixel 0.01pt instead so the slider shows
-    // "0pt" while the hit test (which rounds to GUI units) stays put.
+    // its range. Report a sub-pixel 0.01px instead so the slider shows
+    // "0px" while the hit test (which rounds to GUI units) stays put.
     if ([key isEqualToString:@"control.hotbar_touch_offset"]) {
         float value = [getPrefObject(key) floatValue];
         return value == 0.0f ? 0.01f : value;
@@ -130,7 +130,7 @@ void setSafeArea(CGSize screenSize, CGRect frame) {
             frame.origin.y,
             frame.origin.x,
             screenSize.height - CGRectGetMaxY(frame),
-            screenSize.width - CGRectGetMaxX(frame));
+            frame.origin.x);
     }
     setPrefObject(@"control.control_safe_area", NSStringFromUIEdgeInsets(safeArea));
 }
@@ -155,15 +155,11 @@ NSString* getSelectedJavaHome(NSString* defaultJRETag, int minVersion) {
     if (minVersion > selectedVer.intValue) {
         NSArray *sortedVersions = [pref.allKeys valueForKeyPath:@"self.integerValue"];
         sortedVersions = [sortedVersions sortedArrayUsingSelector:@selector(compare:)];
-        for (NSNumber *version in sortedVersions) {
-            if (version.intValue >= minVersion) {
-                selectedVer = version.stringValue;
+        for (NSString *key in sortedVersions) {
+            if (key.intValue >= minVersion) {
+                selectedVer = key;
                 break;
             }
-        }
-        if (!selectedVer) {
-            NSLog(@"Error: requested Java >= %d was not installed!", minVersion);
-            return nil;
         }
     }
 
@@ -174,12 +170,11 @@ NSString* getSelectedJavaHome(NSString* defaultJRETag, int minVersion) {
         selectedDir = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("POJAV_HOME"), selectedDir];
     }
 
-    if ([NSFileManager.defaultManager fileExistsAtPath:selectedDir]) {
-        return selectedDir;
-    } else {
-        NSLog(@"Error: selected runtime for %@ does not exist: %@", defaultJRETag, selectedDir);
-        return nil;
+    if (![NSFileManager.defaultManager fileExistsAtPath:selectedDir]) {
+        NSLog(@"Error: requested Java >= %d was not installed!", minVersion);
     }
+
+    return selectedDir;
 }
 
 #pragma mark Renderer
@@ -267,7 +262,7 @@ NSArray* getLwjglVersions(BOOL containsDefault) {
         @"3.4.1"
     ].mutableCopy;
     if (containsDefault) {
-        [array insertObject:@"(default)" atIndex:0];
+        [array insertObject:@"(auto)" atIndex:0];
     }
 
     return array;
@@ -279,6 +274,6 @@ NSArray* getLwjglVersionsWithAuto(void) {
         @"3.3.3",
         @"3.3.6",
         @"3.4.1"
-    ].mutableCopy;
+    ];
     return array;
 }
