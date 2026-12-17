@@ -76,7 +76,7 @@ static const NSInteger WitchHotbarZoneOverlayTag = 0x485A4442;
     CGFloat ptsPerGui = self.bounds.size.width / 182.0;
     if (ptsPerGui <= 0.0) return;
     CGContextRef ctx = UIGraphicsGetCurrentContext();
-    [UIColor colorWithRed:0.15 green:1.0 blue:0.35 alpha:0.9] setStroke;
+    [[UIColor colorWithRed:0.15 green:1.0 blue:0.35 alpha:0.9] setStroke];
     CGContextSetLineWidth(ctx, 1.0);
     for (int k = 1; k <= 8; k++) {
         CGFloat x = (1.0 + 20.0 * k) * ptsPerGui;
