@@ -145,7 +145,7 @@ void CTCClipboard_nPutClipboardData(JNIEnv* env, jclass clazz, jstring clipboard
 }
 
 void CTCDesktopPeer_openGlobal(JNIEnv *env, jclass clazz, jstring path) {
-    const char* stringChars = (*env)->GetStringUTFChars(env, path, NULL);
+    const char *stringChars = (*env)->GetStringUTFChars(env, path);
     openURLGlobal(@(stringChars));
     (*env)->ReleaseStringUTFChars(env, path, stringChars);
 }
@@ -1104,6 +1104,71 @@ static BOOL aasdl_available(void) {
     return YES;
 }
 
+/* MC 26.3 (RenderPearl) calls SDL_FlushEvents over the whole input range
+ * every frame before polling. The launcher injects keyboard/mouse/wheel
+ * events from UIKit callbacks between frames, so on a libSDL3 without the
+ * iOS flush stub that flush discards every injected event before the game
+ * reads it - the exact "26.3 ignores the virtual cursor entirely" reports.
+ * The log proves the queue is shared (SDL_PushEvent resolves the game's own
+ * libSDL3 and SDL_GetWindowFromID resolves the game's window), so the flush
+ * is the only stage left that can eat the events.
+ *
+ * The vendored fork carries the stub for exactly this
+ * (amethyst-prebuilt-libraries/SDL/SDL3, src/events/SDL_events.c:
+ * SDL_FlushEvents returns early on iOS), but the libSDL3.dylib shipped
+ * under libs/lwjgl*_natives is a checked-in prebuilt that CI never rebuilds,
+ * so shipped builds lag the source fixes. Apply the same stub at runtime:
+ * overwrite the SDL_FlushEvents entry with a plain ARM64 RET before the
+ * game inits SDL, so no thread can be inside the function while it is
+ * patched. Idempotent with the source stub - patching a rebuilt dylib only
+ * re-applies the designed iOS behavior. */
+extern void sys_icache_invalidate(void *start, size_t len);
+
+static void aasdl_retPatch(void *fn) {
+    if (!fn) return;
+    mach_vm_address_t page = (mach_vm_address_t)((uintptr_t)fn & ~(uintptr_t)(PAGE_SIZE - 1));
+    /* Preferred path: COW-write the mapped text page in place. */
+    kern_return_t kr = vm_protect(mach_task_self(), page, PAGE_SIZE, FALSE,
+                                  VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
+    if (kr != KERN_SUCCESS) {
+        /* Fallback: swap in an anonymous RW copy of the page, patch, raise RX -
+         * the same technique hackFix18LWJGL uses for liblwjgl pages. */
+        NSLog(@"[SDLInject] SDL_FlushEvents patch: vm_protect(RW|COPY) failed kr=0x%x, trying anon-page swap", kr);
+        uint8_t saved[PAGE_SIZE];
+        memcpy(saved, (void *)page, PAGE_SIZE);
+        void *mapped = mmap((void *)page, PAGE_SIZE, PROT_READ | PROT_WRITE,
+                            MAP_FIXED | MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (mapped == MAP_FAILED) {
+            NSLog(@"[SDLInject] SDL_FlushEvents patch failed: mmap: %s", strerror(errno));
+            return;
+        }
+        memcpy((void *)page, saved, PAGE_SIZE);
+    }
+    *(uint32_t *)fn = 0xD65F03C0u; /* ARM64 RET */
+    sys_icache_invalidate(fn, sizeof(uint32_t));
+    kr = vm_protect(mach_task_self(), page, PAGE_SIZE, FALSE, VM_PROT_READ | VM_PROT_EXEC);
+    if (kr != KERN_SUCCESS) {
+        if (mprotect((void *)page, PAGE_SIZE, PROT_READ | PROT_EXEC) != 0) {
+            NSLog(@"[SDLInject] SDL_FlushEvents patch: RX restore failed (kr=0x%x, mprotect: %s)", kr, strerror(errno));
+            return;
+        }
+    }
+    NSLog(@"[SDLInject] SDL_FlushEvents @%p patched to no-op (MC 26.3 flush-before-poll workaround)", fn);
+}
+
+static void aasdl_neuterFlushEvents(void *handle) {
+    static BOOL done;
+    if (done) return;
+    done = YES;
+    if (!handle) return;
+    void *fn = dlsym(handle, "SDL_FlushEvents");
+    if (!fn) {
+        NSLog(@"[SDLInject] SDL_FlushEvents not found, flush workaround not applied");
+        return;
+    }
+    aasdl_retPatch(fn);
+}
+
 /* Minecraft 26.x (SDL3 windowing / RenderPearl) refuses SDL_Init(SDL_INIT_VIDEO)
  * until SDL_SetMainReady() has been called. The launcher used to do this
  * through org.lwjgl.sdl.SDLMain, but that initialized LWJGL in the launcher's
@@ -1144,6 +1209,7 @@ void aasdl_setMainReady(NSString *nativesDir) {
         NSLog(@"[SDLInject] dlopen libSDL3.dylib failed: %s", dlerror());
         return;
     }
+    aasdl_neuterFlushEvents(handle);
     void (*setMainReady)(void) = (void (*)(void)) dlsym(handle, "SDL_SetMainReady");
     if (setMainReady) {
         setMainReady();
@@ -2000,7 +2066,7 @@ void CallbackBridge_nativeSetWindowFocused(BOOL focused, BOOL iconified) {
         task_vm_info_data_t vm;
         mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
         kern_return_t kr = task_info(mach_task_self(), TASK_VM_INFO, (task_info_t) &vm, &count);
-        double resMB = (kr == KERN_SUCCESS) ? (double) vm.resident_size / 1048576.0 : -1.0;
+        double resMB = (kr == KERN_SUCCESS) ? (double) vm.resident_size / 1048576.0 : -1;
         double availMB = (double) os_proc_available_memory() / 1048576.0;
         NSLog(@"[PerfProbe] fps=%.1f/%ld skew=%.1fms res=%.0fMB avail=%.0fMB",
               _ticks / span, (long) link.preferredFramesPerSecond,
