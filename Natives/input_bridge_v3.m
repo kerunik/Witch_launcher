@@ -145,7 +145,7 @@ void CTCClipboard_nPutClipboardData(JNIEnv* env, jclass clazz, jstring clipboard
 }
 
 void CTCDesktopPeer_openGlobal(JNIEnv *env, jclass clazz, jstring path) {
-    const char *stringChars = (*env)->GetStringUTFChars(env, path);
+    const char* stringChars = (*env)->GetStringUTFChars(env, path, NULL);
     openURLGlobal(@(stringChars));
     (*env)->ReleaseStringUTFChars(env, path, stringChars);
 }
@@ -2066,7 +2066,7 @@ void CallbackBridge_nativeSetWindowFocused(BOOL focused, BOOL iconified) {
         task_vm_info_data_t vm;
         mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
         kern_return_t kr = task_info(mach_task_self(), TASK_VM_INFO, (task_info_t) &vm, &count);
-        double resMB = (kr == KERN_SUCCESS) ? (double) vm.resident_size / 1048576.0 : -1;
+        double resMB = (kr == KERN_SUCCESS) ? (double) vm.resident_size / 1048576.0 : -1.0;
         double availMB = (double) os_proc_available_memory() / 1048576.0;
         NSLog(@"[PerfProbe] fps=%.1f/%ld skew=%.1fms res=%.0fMB avail=%.0fMB",
               _ticks / span, (long) link.preferredFramesPerSecond,
