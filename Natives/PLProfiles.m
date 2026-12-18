@@ -11,12 +11,12 @@ static PLProfiles* current;
 
 + (id)defaultProfiles {
     return @{
-        @"profiles": [@{
+        @"profiles": @{
             @"(Default)": @{
                 @"name": @"(Default)",
                 @"lastVersionId": @"latest-release"
             }
-        } mutableCopy],
+        }.mutableCopy,
         @"selectedProfile": @"(Default)"
     }.mutableCopy;
 }
@@ -52,7 +52,8 @@ static PLProfiles* current;
         @"defaultGamepadCtrl": @"control.default_gamepad_ctrl",
         @"javaArgs": @"java.java_args",
         @"renderer": @"video.renderer",
-        @"lwjglVersion": @"java.lwjgl_version"
+        @"lwjglVersion": @"java.lwjgl_version",
+        @"hotbarTouchOffset": @"control.hotbar_touch_offset"
     };
     return getPrefObject(prefDefaults[key]);
 }
