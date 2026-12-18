@@ -30,6 +30,7 @@
 #include "ios_uikit_bridge.h"
 #include "utils.h"
 #import "LauncherPreferences.h"
+#import "PLProfiles.h"
 
 #include "JavaLauncher.h"
 #include "touchcontroller_jni_bridge.h"
@@ -471,8 +472,7 @@ Java_org_lwjgl_glfw_GLFW_nglfwGetCursorPos(JNIEnv *env, jclass clazz, jlong wind
 }
 
 JNIEXPORT void JNICALL
-Java_org_lwjgl_glfw_GLFW_nglfwGetCursorPosA(JNIEnv *env, jclass clazz, jlong window,
-                                            jdoubleArray xpos, jdoubleArray ypos) {
+Java_org_lwjgl_glfw_GLFW_nglfwGetCursorPosA(JNIEnv *env, jclass clazz, jlong window, jdoubleArray xpos, jdoubleArray ypos) {
     CGFloat gx = cursorX, gy = cursorY;
     aasdl_cursorToGame(&gx, &gy);
     (*env)->SetDoubleArrayRegion(env, xpos, 0,1, &gx);
@@ -660,6 +660,22 @@ typedef struct {
  * slider alone measures the raise for HUD-shifting mods like Raised. */
 #define HOTBAR_ZONE_BASE_GUI_OFFSET 0
 
+/* Per-profile tap-zone offset (Profile settings -> Controls). The profile
+ * stores an explicit "0/12/25/35" GUI px string in launcher_profiles.json
+ * under "hotbarTouchOffset"; "(default)" removes the key, so an untouched
+ * profile falls through to the global slider (control.hotbar_touch_offset).
+ * resolveKeyForCurrentProfile returns the profile's own string only when the
+ * profile overrides the key and the global preference object otherwise, so
+ * an explicit profile zero keeps the zone on the vanilla bottom edge while
+ * the untouched profile keeps tracking the slider. */
+static CGFloat witch_profile_hotbar_offset_px(void) {
+    id profileOffset = [PLProfiles resolveKeyForCurrentProfile:@"hotbarTouchOffset"];
+    if ([profileOffset respondsToSelector:@selector(doubleValue)]) {
+        return (CGFloat) [profileOffset doubleValue];
+    }
+    return (CGFloat) getPrefFloat(@"control.hotbar_touch_offset");
+}
+
 static BOOL hotbar_zone_geometry(hotbar_zone_geom_t *out) {
     /* The framebuffer the game renders (and lays its HUD out) into. */
     int framebufferWidth = windowWidth > 0 ? windowWidth : (int)lroundf(physicalWidth * resolutionScale);
@@ -728,7 +744,7 @@ static BOOL hotbar_zone_geometry(hotbar_zone_geom_t *out) {
      * fbHeight / (scale * surfaceH) (~0.7-0.8 GUI px per pt on phones), so
      * 25 on the slider raised the zone only ~18-20 GUI px and never met
      * Raised 25. */
-    CGFloat offsetPx = getPrefFloat(@"control.hotbar_touch_offset");
+    CGFloat offsetPx = witch_profile_hotbar_offset_px();
     int barY = guiHeight - 22 - HOTBAR_ZONE_BASE_GUI_OFFSET - (int)lroundf(offsetPx);
     if (barY < 0) barY = 0;
 
@@ -1070,6 +1086,20 @@ static BOOL aasdl_available(void) {
             return NO;
         }
         NSLog(@"[SDLInject] SDL event injection ready");
+        /* 26.3 dead-input diag: log which copy of libSDL3 the injection lands
+         * in and its version. SDL_PushEvent resolves through RTLD_DEFAULT, so
+         * a second SDL3 loaded from the game's own libraries would split the
+         * instance - the events go to a queue the game never drains. */
+        Dl_info pushInfo;
+        if (dladdr((void *) aasdl_PushEvent, &pushInfo) && pushInfo.dli_fname) {
+            NSLog(@"[SDLInject] SDL_PushEvent resolved from %s", pushInfo.dli_fname);
+        }
+        int (*sdlVersionFn)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "SDL_GetVersion");
+        if (sdlVersionFn) {
+            int sdlVersion = sdlVersionFn();
+            NSLog(@"[SDLInject] SDL3 version %d.%d.%d (0x%x)",
+                  sdlVersion / 1000000, (sdlVersion / 1000) % 1000, sdlVersion % 1000, sdlVersion);
+        }
     }
     return YES;
 }
@@ -1077,7 +1107,7 @@ static BOOL aasdl_available(void) {
 /* Minecraft 26.x (SDL3 windowing / RenderPearl) refuses SDL_Init(SDL_INIT_VIDEO)
  * until SDL_SetMainReady() has been called. The launcher used to do this
  * through org.lwjgl.sdl.SDLMain, but that initialized LWJGL in the launcher's
- * classloader and preloaded liblwjgl.dylib — which then makes Fabric/Knot
+ * classloader and preloaded liblwjgl.dylib - which then makes Fabric/Knot
  * (separate classloader with Mojang's LWJGL) fail with "Native Library
  * liblwjgl.dylib already loaded in another classloader". Set the flag
  * directly on the native SDL3 instead, so whichever classloader the game
@@ -1557,7 +1587,7 @@ static BOOL aasdl_mapKey(int key, uint32_t *scancode, uint32_t *keycode) {
         /* SDL scancode digit row: 1..9 = 30..38 and 0 = 39 (verified against
          * Enter=40/Escape=41 entries below). The old `30 + (key - GLFW_KEY_0)`
          * shifted every digit one key to the right, so pressing "1" handed the
-         * game the scancode of "2" — hotbar tap/press 1 selected slot 2, 2
+         * game the scancode of "2" - hotbar tap/press 1 selected slot 2, 2
          * selected 3, and slot 1 was unreachable. */
         int digit = key - GLFW_KEY_0; /* '1'=1 .. '9'=9, '0'=0 */
         *scancode = digit > 0 ? (29 + digit) : 39;
@@ -1804,7 +1834,7 @@ void CallbackBridge_nativeSendMouseButton(int button, int action, int mods) {
             // go negative or beyond the window; clamp button coordinates to
             // the window center so the game never sees out-of-window clicks.
             // The center is expressed in framebuffer pixels (the space
-            // Minecraft's getScreenWidth() expects — see aasdl_coords).
+            // Minecraft's getScreenWidth() expects - see aasdl_coords).
             mx = (windowWidth > 0 ? (float) windowWidth : (float) aasdl_winW * aasdl_windowPixelScale()) / 2.0f;
             my = (windowHeight > 0 ? (float) windowHeight : (float) aasdl_winH * aasdl_windowPixelScale()) / 2.0f;
             aasdl_pushMouseButton(sdlButton, action != 0, mx, my);
@@ -1977,7 +2007,7 @@ void CallbackBridge_nativeSetWindowFocused(BOOL focused, BOOL iconified) {
               _skewCount > 0 ? _skewSum / _skewCount * 1000.0 : 0.0,
               resMB, availMB);
         _ticks = 0;
-        _skewSum = 0.0;
+        _skewSum = 0;
         _skewCount = 0;
     }
 }
