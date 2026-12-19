@@ -40,7 +40,6 @@
         _profile = profile ?: [NSMutableDictionary dictionary];
         _isNewProfile = isNew;
         _originalName = [profile[@"name"] copy];
-        _isNewProfile = isNew;
         self.title = localize(@"profiles.tab_overview", nil);
         self.tabBarItem = [[UITabBarItem alloc] initWithTitle:localize(@"profiles.tab_overview", nil)
                                                        image:[UIImage systemImageNamed:@"person.crop.circle"]
@@ -189,7 +188,7 @@
     if (![current isKindOfClass:[NSString class]]) current = @"fabric";
     NSMutableArray *opts = [NSMutableArray array];
     for (NSString *key in keys) {
-        [opts addObject:@{"title": [key capitalizedString], @"icon": @"person.crop.circle"}];
+        [opts addObject:@{@"title": [key capitalizedString], @"icon": @"person.crop.circle"}];
     }
     NSInteger sel = [keys indexOfObject:current];
     [AppSheet showOptionsWithTitle:@"Profile Icon" message:nil options:opts selectedIndex:(sel == NSNotFound ? NSNotFound : (NSInteger)sel) selection:^(NSInteger idx) {
@@ -310,32 +309,32 @@
 - (void)buildSettingSections {
     NSMutableArray *rendererOpts = [NSMutableArray array];
     for (NSUInteger i = 0; i < _rendererKeys.count && i < _rendererNames.count; i++) {
-        [rendererOpts addObject:@{"key": _rendererKeys[i], @"name": _rendererNames[i]}];
+        [rendererOpts addObject:@{@"key": _rendererKeys[i], @"name": _rendererNames[i]}];
     }
     _sections = @[
-        @{"title": @"General", @"items": @[
-            {@"type": @"text", @"label": localize(@"preference.profile.title.name", nil), @"key": @"name", @"placeholder": @"(Default)"},
-            {@"type": @"version", @"label": localize(@"preference.profile.title.version", nil), @"key": @"lastVersionId"},
-            {@"type": @"text", @"label": localize(@"preference.title.game_directory", nil), @"key": @"gameDir", @"placeholder": @". -> instances"},
-            {@"type": @"picker", @"label": @"Mod Loader", @"key": @"modLoader", @"options": @[@"(default)", @"fabric", @"forge", @"quilt", @"neoforge", @"vanilla"]},
+        @{@"title": @"General", @"items": @[
+            @{@"type": @"text", @"label": localize(@"preference.profile.title.name", nil), @"key": @"name", @"placeholder": @"(Default)"},
+            @{@"type": @"version", @"label": localize(@"preference.profile.title.version", nil), @"key": @"lastVersionId"},
+            @{@"type": @"text", @"label": localize(@"preference.title.game_directory", nil), @"key": @"gameDir", @"placeholder": @". -> instances"},
+            @{@"type": @"picker", @"label": @"Mod Loader", @"key": @"modLoader", @"options": @[@"(default)", @"fabric", @"forge", @"quilt", @"neoforge", @"vanilla"]},
         ]},
-        {@"title": @"Storage", @"items": @[
-            {@"type": @"action", @"label": @"Open profile folder", @"key": @"__openFolder"},
-            {@"type": @"action", @"label": @"Open saves folder", @"key": @"__openSaves"},
+        @{@"title": @"Storage", @"items": @[
+            @{@"type": @"action", @"label": @"Open profile folder", @"key": @"__openFolder"},
+            @{@"type": @"action", @"label": @"Open saves folder", @"key": @"__openSaves"},
         ]},
-        {@"title": @"Video", @"items": @[
-            {@"type": @"picker", @"label": localize(@"preference.title.renderer", nil), @"key": @"renderer", @"options": rendererOpts},
-            {@"type": @"picker", @"label": localize(@"preference.title.lwjgl_version", nil), @"key": @"lwjglVersion", @"options": _lwjglList},
+        @{@"title": @"Video", @"items": @[
+            @{@"type": @"picker", @"label": localize(@"preference.title.renderer", nil), @"key": @"renderer", @"options": rendererOpts},
+            @{@"type": @"picker", @"label": localize(@"preference.title.lwjgl_version", nil), @"key": @"lwjglVersion", @"options": _lwjglList},
         ]},
-        {@"title": @"Controls", @"items": @[
-            {@"type": @"picker", @"label": localize(@"preference.profile.title.default_touch_control", nil), @"key": @"defaultTouchCtrl", @"options": _touchControlList},
-            {@"type": @"picker", @"label": localize(@"preference.profile.title.default_gamepad_control", nil), @"key": @"defaultGamepadCtrl", @"options": _gamepadControlList},
-            {@"type": @"switch", @"label": [self witchHotbarCustomLabel], @"key": @"hotbarTouchOffset"},
-            {@"type": @"slider", @"label": [self witchHotbarOffsetLabel], @"key": @"hotbarTouchOffset", @"min": @0, @"max": @40},
+        @{@"title": @"Controls", @"items": @[
+            @{@"type": @"picker", @"label": localize(@"preference.profile.title.default_touch_control", nil), @"key": @"defaultTouchCtrl", @"options": _touchControlList},
+            @{@"type": @"picker", @"label": localize(@"preference.profile.title.default_gamepad_control", nil), @"key": @"defaultGamepadCtrl", @"options": _gamepadControlList},
+            @{@"type": @"switch", @"label": [self witchHotbarCustomLabel], @"key": @"hotbarTouchOffset"},
+            @{@"type": @"slider", @"label": [self witchHotbarOffsetLabel], @"key": @"hotbarTouchOffset", @"min": @0, @"max": @40},
         ]},
-        {@"title": @"Java", @"items": @[
-            {@"type": @"picker", @"label": localize(@"preference.manage_runtime.header.default", nil), @"key": @"javaVersion", @"options": _javaList},
-            {@"type": @"text", @"label": localize(@"preference.title.java_args", nil), @"key": @"javaArgs", @"placeholder": @"(default)"},
+        @{@"title": @"Java", @"items": @[
+            @{@"type": @"picker", @"label": localize(@"preference.manage_runtime.header.default", nil), @"key": @"javaVersion", @"options": _javaList},
+            @{@"type": @"text", @"label": localize(@"preference.title.java_args", nil), @"key": @"javaArgs", @"placeholder": @"(default)"},
         ]},
     ];
 }
@@ -402,22 +401,22 @@
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return [_sections[section]["items"] count];
+    return [_sections[section][@"items"] count];
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
     /* The slider row carries a label plus the track, so it needs more
      * height than the stock 48pt rows. */
-    NSDictionary *item = _sections[indexPath.section]["items"][indexPath.row];
+    NSDictionary *item = _sections[indexPath.section][@"items"][indexPath.row];
     return [item[@"type"] isEqualToString:@"slider"] ? 64.0 : _tableView.rowHeight;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    return _sections[section]["title"];
+    return _sections[section][@"title"];
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    NSDictionary *item = _sections[indexPath.section]["items"][indexPath.row];
+    NSDictionary *item = _sections[indexPath.section][@"items"][indexPath.row];
     NSString *type = item[@"type"];
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:type];
     if (!cell) {
@@ -562,7 +561,7 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    NSDictionary *item = _sections[indexPath.section]["items"][indexPath.row];
+    NSDictionary *item = _sections[indexPath.section][@"items"][indexPath.row];
     if ([item[@"type"] isEqualToString:@"picker"]) [self showPickerForSetting:item];
     else if ([item[@"type"] isEqualToString:@"version"]) [self showVersionPicker];
     else if ([item[@"type"] isEqualToString:@"action"]) {
@@ -584,7 +583,7 @@
     while (v && ![v isKindOfClass:[UITableViewCell class]]) v = v.superview;
     NSIndexPath *ip = [_tableView indexPathForCell:(UITableViewCell *)v];
     if (!ip) return;
-    NSDictionary *item = _sections[ip.section]["items"][ip.row];
+    NSDictionary *item = _sections[ip.section][@"items"][ip.row];
     [self setProfileValue:sender.text ?: @"" forKey:item[@"key"]];
 }
 
@@ -593,7 +592,7 @@
     while (cell && ![cell isKindOfClass:[UITableViewCell class]]) cell = (UITableViewCell *)cell.superview;
     NSIndexPath *ip = [_tableView indexPathForCell:cell];
     if (!ip) return;
-    NSDictionary *item = _sections[ip.section]["items"][ip.row];
+    NSDictionary *item = _sections[ip.section][@"items"][ip.row];
     NSString *key = item[@"key"];
     if (![key isKindOfClass:[NSString class]]) return;
     [HapticManager.shared play:HapticTypeLight];
@@ -619,7 +618,7 @@
     while (cell && ![cell isKindOfClass:[UITableViewCell class]]) cell = (UITableViewCell *)cell.superview;
     NSIndexPath *ip = [_tableView indexPathForCell:cell];
     if (!ip) return;
-    NSDictionary *item = _sections[ip.section]["items"][ip.row];
+    NSDictionary *item = _sections[ip.section][@"items"][ip.row];
     NSString *key = item[@"key"];
     if (![key isKindOfClass:[NSString class]]) return;
     int v = (int)(sender.value + 0.5f);
@@ -654,14 +653,14 @@
             NSString *key = opt[@"key"];
             NSString *name = opt[@"name"];
             if (![key isKindOfClass:[NSString class]]) continue;
-            [opts addObject:@{"title": ([name isKindOfClass:[NSString class]] ? name : key)}];
+            [opts addObject:@{@"title": ([name isKindOfClass:[NSString class]] ? name : key)}];
             [keys addObject:key];
             if ([current isEqualToString:key]) sel = keys.count - 1;
         }
     } else {
         for (id opt in options) {
             if (![opt isKindOfClass:[NSString class]]) continue;
-            [opts addObject:@{"title": opt}];
+            [opts addObject:@{@"title": opt}];
             [keys addObject:opt];
             if ([current isEqualToString:opt]) sel = keys.count - 1;
         }
@@ -711,7 +710,7 @@
     NSArray *types = @[@"installed", @"release", @"snapshot", @"old_beta", @"old_alpha"];
     NSMutableArray *opts = [NSMutableArray array];
     for (NSString *t in types) {
-        [opts addObject:@{"title": t, @"icon": @"archivebox"}];
+        [opts addObject:@{@"title": t, @"icon": @"archivebox"}];
     }
     NSInteger sel = [self typeIndexForCurrentVersionInTypes:types];
     [AppSheet showOptionsWithTitle:localize(@"Select Version", nil) message:nil options:opts selectedIndex:sel selection:^(NSInteger idx) {
@@ -730,7 +729,7 @@
     for (NSObject *obj in list) {
         NSString *verId = [self versionIdForPickerEntry:obj];
         if (![verId isKindOfClass:[NSString class]] || verId.length == 0) continue;
-        [opts addObject:@{"title": verId}];
+        [opts addObject:@{@"title": verId}];
         [ids addObject:verId];
     }
     NSString *current = [self currentVersionForPicker];
