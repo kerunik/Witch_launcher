@@ -263,8 +263,53 @@ void init_loadCustomEnv() {
     }
 }
 
-void init_loadMobileGluesConfig() {
+// ==================== Renderer resolution ====================
+// The Minecraft major version from a version id. Vanilla ids are "26.2",
+// "1.20.1"; loader profiles append the MC version after the loader version
+// ("fabric-loader-0.20.1-26.2"), so the integer prefix of the LAST
+// dash-separated component carries it. Unknown shapes return 0.
+static NSInteger witchMCMajorFromVersionId(NSString *versionId) {
+    if (versionId.length == 0) return 0;
+    NSString *tail = [versionId componentsSeparatedByString:@"-"].lastObject ?: versionId;
+    NSInteger major = 0;
+    [[NSScanner scannerWithString:tail] scanInteger:&major];
+    return major;
+}
+
+// One resolver for every renderer consumer (config loads, AMETHYST_RENDERER,
+// the preload and libname blocks). The renderer picker's placeholder row
+// ("(default)", getRendererKeys(YES)) and an empty stored value are not
+// renderer keys: forwarded verbatim they used to become
+// -Dorg.lwjgl.opengl.libname=(default), and MC 26.2's
+// NativeLibrariesBootstrap.loadOpenGL() then died during JVM startup with
+// "Failed to locate library: lib(default).dylib" (LWJGL maps the name through
+// Platform.mapLibraryNameBundled to lib(default).dylib, which does not exist).
+// The placeholder resolves per Minecraft version instead: 26.x drives the
+// DSA/vertex-attrib renderer that MobileGlues current implements (see the
+// MobileGlues libname branch), older versions keep the historical TinyANGLE
+// path. A literal "auto" keeps its existing semantics.
+static NSString *witchResolvedRenderer(void) {
     NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
+    if (!isExperimentalMetalRendererEnabled() &&
+        ([renderer isEqualToString:@ RENDERER_NAME_METAL] ||
+         [renderer isEqualToString:@ RENDERER_NAME_METAL_MACOS])) {
+        NSLog(@"[JavaLauncher] Experimental Metal renderer '%@' is disabled; falling back to auto (set WITCH_ENABLE_METAL_RENDERERS=1 to enable)", renderer);
+        renderer = @"auto";
+    }
+    if (renderer == nil || renderer.length == 0 || [renderer isEqualToString:@"(default)"]) {
+        NSInteger mcMajor = witchMCMajorFromVersionId(
+            [PLProfiles resolveKeyForCurrentProfile:@"lastVersionId"]);
+        renderer = (mcMajor >= 26)
+            ? @ RENDERER_NAME_MOBILEGLUES
+            : @ RENDERER_NAME_MTL_ANGLE;
+        NSLog(@"[JavaLauncher] RENDERER placeholder resolved to %@ (MC major %ld)",
+              renderer, (long)mcMajor);
+    }
+    return renderer;
+}
+
+void init_loadMobileGluesConfig() {
+    NSString *renderer = witchResolvedRenderer();
     BOOL usesMobileGlues = [renderer isEqualToString:@ RENDERER_NAME_MOBILEGLUES] ||
         [renderer isEqualToString:@"auto"] ||
         [renderer isEqualToString:@ RENDERER_NAME_MOLTENVK];
@@ -369,7 +414,7 @@ void init_loadMobileGluesConfig() {
 }
 
 void init_loadMobileGLConfig() {
-    NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
+    NSString *renderer = witchResolvedRenderer();
     if (![renderer isEqualToString:@ RENDERER_NAME_MOBILEGL]) {
         return;
     }
@@ -381,7 +426,7 @@ void init_loadMobileGLConfig() {
 }
 
 void init_loadTGLMTConfig() {
-    NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
+    NSString *renderer = witchResolvedRenderer();
     if (![renderer isEqualToString:@ RENDERER_NAME_TGLMT]) {
         return;
     }
@@ -947,13 +992,7 @@ int launchJVMWithArgs(NSString *username, id launchTarget, int width, int height
     }
 
     // Setup AMETHYST_RENDERER
-    NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
-    if (!isExperimentalMetalRendererEnabled() &&
-        ([renderer isEqualToString:@ RENDERER_NAME_METAL] ||
-         [renderer isEqualToString:@ RENDERER_NAME_METAL_MACOS])) {
-        NSLog(@"[JavaLauncher] Experimental Metal renderer '%@' is disabled; falling back to auto (set WITCH_ENABLE_METAL_RENDERERS=1 to enable)", renderer);
-        renderer = @"auto";
-    }
+    NSString *renderer = witchResolvedRenderer();
     NSLog(@"[JavaLauncher] RENDERER is set to %@\n", renderer);
     setenv("AMETHYST_RENDERER", renderer.UTF8String, 1);
     // MC 26.x graphics-API forcing policy (video.graphics_backend_forcing pref).
