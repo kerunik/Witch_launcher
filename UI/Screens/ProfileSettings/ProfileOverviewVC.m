@@ -483,7 +483,7 @@
             slider.translatesAutoresizingMaskIntoConstraints = NO;
             slider.tag = 210;
             [slider addTarget:self action:@selector(settingSliderChanged:) forControlEvents:UIControlEventValueChanged];
-            [slider addTarget:self action:@selector(settingSliderCommitted:) forControlEvents:UIControlEventTouchUpInside | UIControlEventUpOutside];
+            [slider addTarget:self action:@selector(settingSliderCommitted:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
             [cell.contentView addSubview:slider];
             [NSLayoutConstraint activateConstraints:@[
                 [label.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
