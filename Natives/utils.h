@@ -6,6 +6,16 @@
 #include "environ.h"
 #include "jni.h"
 
+// Mach compat: the VM protection constant is spelled VM_PROT_EXECUTE; the
+// short VM_PROT_EXEC form does not exist in Mach. Map it once here so files
+// using the short form compile with the real constant (the SDL_FlushEvents
+// flush-neuter patch in input_bridge_v3.m restores RX with it). UIKit already
+// pulls mach/mach.h in; the explicit include keeps the dependency local.
+#include <mach/mach.h>
+#ifndef VM_PROT_EXEC
+#define VM_PROT_EXEC VM_PROT_EXECUTE
+#endif
+
 // Remove date + time from NSLog, unneeded
 #define NSLog(args...) customNSLog(__FILE__,__LINE__,__PRETTY_FUNCTION__,args)
 
