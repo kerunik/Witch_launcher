@@ -7,35 +7,52 @@
 // first responder - the iOS keyboard slides up over the game even though
 // the user never asked to type. On the old GLFW path the launcher only
 // showed the keyboard when the player pressed the "Open keyboard" control
-// button, so this restores that behavior for SDL games:
+// button / two-finger long press, so this restores that behavior for SDL
+// games.
 //
-//   * the game's SDL_StartTextInput request is held ("pending") and is
-//     presented only after the user taps the game surface - inside the
-//     SDL text input area when the game set one (SDL_GetTextInputArea,
-//     with a 12 pt margin), anywhere when it did not;
-//   * closing the screen (SDL_StopTextInput) while the keyboard was never
-//     presented just clears the pending request, nothing is resigned;
-//   * the user-initiated path (-openKeyboard, the "Open keyboard" control
-//     button) passes through untouched: the inner startTextInput call is
-//     marked manual via g_manualOpenDepth;
+// v2 - the v1 gate only swizzled startTextInput, but SDL_video.c's
+// SDL_StartTextInputWithProperties calls _this->SetTextInputProperties on
+// EVERY request (before the text_input_active check), and UIKit's
+// setTextFieldProperties re-focuses the field whenever SDL_TextInputActive
+// is true - so every repeat StartTextInput raised the keyboard right past
+// the gate. v2 closes every raise path:
+//
+//   * startTextInput (backend StartTextInput - only reached when text input
+//     was inactive) is held: the request never focuses the field. It still
+//     returns YES because SDL sets window->text_input_active only when the
+//     backend reports success - returning NO would silently disable ALL
+//     text delivery to the game (SDL_SendKeyboardText checks it).
+//   * -[SDLUITextField becomeFirstResponder] is overridden (class-local
+//     class_addMethod, other UITextFields untouched) and suppressed while
+//     the gate holds the keyboard. This kills the SetTextInputProperties
+//     re-focus, iOS first-responder restoration and any other stray path.
+//   * stopTextInput clears a never-presented request without resigning.
+//   * A tap may present the keyboard only when the game actually set an
+//     SDL text input area (SDL_GetTextInputArea, 12 pt margin) and the
+//     mouse is not grabbed - Minecraft sets no area, so its requests stay
+//     tap-inert; type with the launcher's own keyboard (two-finger long
+//     press, TrackedTextField -> nativeSendChar -> SDL text input) instead.
 //   * control.sdl_keyboard_auto_open = YES restores the old always-open
 //     behavior (every SDL_StartTextInput presents immediately).
 //
 // The gate self-installs: libSDL3.dylib is dlopened right before JLI_Launch
 // (aasdl_setMainReady), so an __attribute__((constructor)) scheduler polls
 // for the SDL_uikitviewcontroller class (registered by that dlopen) and
-// swizzles startTextInput/stopTextInput/openKeyboard once it exists. On
-// GLFW sessions the class never appears and the gate stays a no-op.
+// swizzles once it exists. On GLFW sessions the class never appears and the
+// gate stays a no-op. Everything is logged under [SDLKeyboardGate].
 
 #import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #import <unistd.h>
 #import "LauncherPreferences.h"
+#include "../environ.h" // isGrabbing (shared -fcommon globals; jni.h included)
 
 static IMP g_origStartTextInput = NULL;
 static IMP g_origStopTextInput = NULL;
 static IMP g_origOpenKeyboard = NULL;
+static IMP g_origFieldBecomeFirstResponder = NULL;
 static volatile BOOL g_gateInstalled = NO;
 static BOOL g_pending = NO;      // gated game request, keyboard not shown yet
 static BOOL g_presented = NO;    // keyboard currently shown (gate or manual)
@@ -59,9 +76,30 @@ static void witchLoadSDLSymbols(void) {
     g_SDL_GetKeyboardFocus = dlsym(RTLD_DEFAULT, "SDL_GetKeyboardFocus");
 }
 
+// Rate limiter: repeated hold/tap/suppress events would otherwise spam the
+// game log once the game starts re-asserting text input every frame.
+static void witchRateLog(double *last, const char *tag, NSString *msg) {
+    double now = CACurrentMediaTime();
+    if (*last > 0 && now - *last < 5.0) return;
+    *last = now;
+    NSLog(@"[SDLKeyboardGate] %s %@", tag, msg);
+}
+
+// TRUE while the gate must keep the SDLUITextField (and its keyboard) hidden:
+// game-driven requests are held and nothing user-initiated is in progress.
+// auto-open (legacy behavior) and an explicit open always pass through.
+static BOOL witchGateHoldsKeyboard(void) {
+    if (witchKeyboardAutoOpen()) return NO;
+    if (g_manualOpenDepth > 0) return NO;
+    if (g_presented) return NO;
+    return YES;
+}
+
 // Passive tap observer on the game surface: it never swallows touches
 // (does not cancel them, recognizes simultaneously with the game's own
 // gestures) - it only answers "should the gated keyboard present now?".
+// v2: presenting requires a game-set SDL text input area hit AND no mouse
+// grab; without an area the keyboard stays hidden (Minecraft sets none).
 @interface WitchSDLKeyboardTapObserver : NSObject <UIGestureRecognizerDelegate>
 @end
 @implementation WitchSDLKeyboardTapObserver
@@ -72,7 +110,13 @@ static void witchLoadSDLSymbols(void) {
         g_pending = NO;
         return;
     }
-    BOOL present = YES;
+    if (isGrabbing == JNI_TRUE) {
+        static double lastLog;
+        witchRateLog(&lastLog, "tap", @"tap during gameplay (mouse grab) ignored; "
+                                      @"screens release the grab before wanting text");
+        return;
+    }
+    BOOL present = NO;
     CGPoint p = [gr locationInView:gr.view];
     witchLoadSDLSymbols();
     WitchSDLRect rect = {0, 0, 0, 0};
@@ -89,7 +133,10 @@ static void witchLoadSDLSymbols(void) {
               p.x, p.y, rect.x, rect.y, rect.w, rect.h,
               present ? @"present" : @"outside");
     } else {
-        NSLog(@"[SDLKeyboardGate] tap at (%.0f,%.0f), no text area set -> presenting keyboard", p.x, p.y);
+        static double lastLog;
+        witchRateLog(&lastLog, "tap", @"tap seen, but the game set no SDL text input area; "
+                                      @"keyboard stays hidden (launcher keyboard or "
+                                      @"control.sdl_keyboard_auto_open=YES)");
     }
     if (!present) return;
     g_pending = NO;
@@ -119,49 +166,70 @@ static void witchAttachTapObserver(UIView *view) {
     [view addGestureRecognizer:tap];
 }
 
-// Swizzled -[SDL_uikitviewcontroller startTextInput]
-static void witch_gate_startTextInput(id self, SEL _cmd) {
-    if (g_manualOpenDepth > 0 || witchKeyboardAutoOpen()) {
-        // User-initiated (Open keyboard button) or the always-open pref.
+// Swizzled -[SDL_uikitviewcontroller startTextInput] (orig returns bool).
+// MUST return YES even while holding: SDL_video.c sets window->text_input_active
+// only when the backend reports success, and SDL_SendKeyboardText drops all
+// text while that flag is false.
+static BOOL witch_gate_startTextInput(id self, SEL _cmd) {
+    if (witchKeyboardAutoOpen() || g_manualOpenDepth > 0) {
+        // Legacy always-open pref or user-initiated open: pass through.
         g_pending = NO;
         g_presented = YES;
-        ((void (*)(id, SEL))g_origStartTextInput)(self, _cmd);
-        return;
+        return ((BOOL (*)(id, SEL))g_origStartTextInput)(self, _cmd);
     }
     if (g_presented) {
         // Keyboard already up: let focus follow the game's field changes.
-        ((void (*)(id, SEL))g_origStartTextInput)(self, _cmd);
-        return;
+        return ((BOOL (*)(id, SEL))g_origStartTextInput)(self, _cmd);
     }
     g_controller = self;
     if (!g_pending) {
-        NSLog(@"[SDLKeyboardGate] game requested text input; keyboard waits for a tap on the field "
-              @"(control.sdl_keyboard_auto_open=YES restores always-open)");
+        static double lastLog;
+        witchRateLog(&lastLog, "hold", @"game requested text input; the SDL keyboard stays hidden "
+                                       @"(text_input_active stays on, typing via the launcher "
+                                       @"keyboard still reaches the game; control.sdl_keyboard_"
+                                       @"auto_open=YES restores always-open)");
     }
     g_pending = YES;
     if ([self respondsToSelector:@selector(view)]) {
         witchAttachTapObserver([(UIViewController *)self view]);
     }
+    return YES;
 }
 
 // Swizzled -[SDL_uikitviewcontroller stopTextInput]
-static void witch_gate_stopTextInput(id self, SEL _cmd) {
+static BOOL witch_gate_stopTextInput(id self, SEL _cmd) {
     if (g_pending && !g_presented) {
         // The gated request was never presented: nothing to resign.
         g_pending = NO;
         g_controller = nil;
-        return;
+        return YES;
     }
     g_pending = NO;
     g_presented = NO;
-    ((void (*)(id, SEL))g_origStopTextInput)(self, _cmd);
+    return ((BOOL (*)(id, SEL))g_origStopTextInput)(self, _cmd);
 }
 
-// Swizzled -[SDL_uikitviewcontroller openKeyboard] (user-initiated path)
+// Swizzled -[SDL_uikitviewcontroller openKeyboard] (user-initiated path,
+// when an SDL build exposes the selector)
 static void witch_gate_openKeyboard(id self, SEL _cmd) {
     g_manualOpenDepth++;
     ((void (*)(id, SEL))g_origOpenKeyboard)(self, _cmd);
     g_manualOpenDepth--;
+}
+
+// Override -[SDLUITextField becomeFirstResponder], class-local: the v1 gate
+// only held startTextInput, but SDL_video.c calls SetTextInputProperties on
+// EVERY StartTextInput request and UIKit's setTextFieldProperties re-focuses
+// the field whenever SDL_TextInputActive is true - that re-focus raised the
+// keyboard past the gate. iOS first-responder restoration hits the same path.
+static BOOL witch_field_becomeFirstResponder(id self, SEL _cmd) {
+    if (witchGateHoldsKeyboard() || !g_origFieldBecomeFirstResponder) {
+        static double lastLog;
+        witchRateLog(&lastLog, "hold", @"suppressed SDLUITextField becomeFirstResponder "
+                                       @"(game-driven re-focus while the keyboard is held)");
+        return NO;
+    }
+    return ((BOOL (*)(id, SEL))g_origFieldBecomeFirstResponder)(self, _cmd);
 }
 
 // Scheduler: runs once at process start, retries once a second until the
@@ -187,9 +255,27 @@ static void witchSDLKeyboardGateScheduler(void) {
                         g_origOpenKeyboard = method_getImplementation(mOpen);
                         method_setImplementation(mOpen, (IMP)witch_gate_openKeyboard);
                     }
+                    // Class-local becomeFirstResponder override on the hidden
+                    // SDLUITextField only (class_addMethod keeps UITextField
+                    // itself untouched; fall back to a plain replace when the
+                    // class already defines the method).
+                    Class fieldCls = NSClassFromString(@"SDLUITextField");
+                    if (fieldCls) {
+                        Method mBecome = class_getInstanceMethod(fieldCls, @selector(becomeFirstResponder));
+                        if (mBecome) {
+                            g_origFieldBecomeFirstResponder = method_getImplementation(mBecome);
+                            if (!class_addMethod(fieldCls, @selector(becomeFirstResponder),
+                                                 (IMP)witch_field_becomeFirstResponder,
+                                                 method_getTypeEncoding(mBecome))) {
+                                method_setImplementation(mBecome, (IMP)witch_field_becomeFirstResponder);
+                            }
+                        }
+                    }
                     g_gateInstalled = YES;
-                    NSLog(@"[SDLKeyboardGate] installed on SDL_uikitviewcontroller (auto_open=%d)",
-                          witchKeyboardAutoOpen() ? 1 : 0);
+                    NSLog(@"[SDLKeyboardGate] installed on SDL_uikitviewcontroller "
+                          @"(auto_open=%d, field gate=%d)",
+                          witchKeyboardAutoOpen() ? 1 : 0,
+                          g_origFieldBecomeFirstResponder != NULL ? 1 : 0);
                 } else if (attempt == 0) {
                     NSLog(@"[SDLKeyboardGate] SDL_uikitviewcontroller found but start/stopTextInput missing; gate not installed");
                 }
