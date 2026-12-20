@@ -168,6 +168,7 @@ add_library(AFNetworking SHARED
   external/AFNetworking/AFNetworking/AFNetworkReachabilityManager.m
   external/AFNetworking/AFNetworking/AFURLResponseSerialization.m
   external/AFNetworking/UIKit+AFNetworking/AFNetworkActivityIndicatorManager.m
+  external/AFNetworking/UIKit+AFNetworking/AFAutoPurgingImageCache.m
   external/AFNetworking/UIKit+AFNetworking/AFImageDownloader.m
   external/AFNetworking/UIKit+AFNetworking/UIButton+AFNetworking.m
   external/AFNetworking/UIKit+AFNetworking/UIImageView+AFNetworking.m
@@ -355,7 +356,6 @@ egl_bridge.m
    ../UI/Common/MMMarkdown/MMHTMLParser.m
    ../UI/Common/MMMarkdown/MMMarkdown.m
    ../UI/Common/MMMarkdown/MMParser.m
-   ../UI/Common/MMMarkdown/MMSpanParser.m
    ../UI/Common/MMMarkdown/MMScanner.m
    ../UI/Common/MMMarkdown/MMSpanParser.m
    ../UI/Common/HapticManager.m
